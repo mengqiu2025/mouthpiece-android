@@ -26,7 +26,7 @@ rootProject.name = "mouthpiece"
 //   :core:model     纯 Kotlin 数据模型（零 Android 依赖）
 //   :core:domain    纯 Kotlin 业务规则（风格目录 / 提示词 / 安全过滤 / 离线模板）
 //   :core:data      Android 数据层（AI 网关 / 仓储 / 存储 / 分享卡片）
-//   :app            应用壳（反编译 Java，参考用；UI / ViewModel / 推送层待重写）
+//   :app            Kotlin 重写完成的应用壳（入口 / VM / 推送 / Compose UI）
 include(":core:model")
 include(":core:domain")
 include(":core:data")

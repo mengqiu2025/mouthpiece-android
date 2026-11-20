@@ -1,5 +1,10 @@
 # core — 模块化的核心层
 
+> **状态（M0–M3 全部完成后）**：本目录的 `:core:model` / `:core:domain` / `:core:data` 三模块已在仓库内用真实 Gradle 构建与测试通过
+> （`./gradlew :core:model:test :core:domain:test :core:data:test`，89 个用例全绿；debug/release 变体各跑一次，合计 120 次执行）。
+> `:app` 已改为 Kotlin 并依赖 `:core:data`，其 16 个纯 JVM 用例与 Android Lint（0 errors / 3 warnings）也已通过。
+> 下文是重构完成时的记录，模块划分、拆分明细与已修正问题仍然有效。
+
 从**单模块、11 个扁平文件**重构为**三个 Gradle 模块、29 个单职责文件**。
 
 原来 `Models.kt` 一个文件装了 11 个类型、`Stores.kt` 装了 3 个 Store、`AiGateway.kt` 装了 5 个声明、`ReplyRepository.kt` 里内嵌了缓存与缓存键 —— 现在全部按职责拆开。
@@ -82,7 +87,7 @@ core/
 
 类型从 `com.mouthpiece.app.domain` / `com.mouthpiece.app.data` 迁到了更细的子包（`…domain.prompt`、`…data.repository` 等）。`ReplyKey` 原本定义在 `vm/MainViewModel.kt`，语义上属于领域模型，归入 `model`。
 
-> 包名变更不影响功能，但如果你已经写了引用旧包名的代码，需要改 import。`app/` 下的 Java 参考代码引用的是旧包名 —— 那份 Java 本来就不能编译（见 `../README.md`），不受影响。
+> 包名变更不影响功能，但如果你已经写了引用旧包名的代码，需要改 import。反编译 Java 参考代码在 `../app/src/reference/java/`（**不参与编译**），它引用的是旧包名，不影响 `:app` 的 Kotlin 源码；完整恢复源码在仓库根 `../../source/`。
 
 ---
 
@@ -181,9 +186,18 @@ if (!acquired) return      // ← 原来的代码在这里会 unlock 一个没�
 ```bash
 cd android-project
 
-./gradlew :core:model:build :core:domain:build    # 不需要 Android SDK
-./gradlew :core:data:assembleDebug                # 需要 Android SDK（compileSdk = 36）
+# 三个模块的单元测试（89 个用例；不需要设备）
+./gradlew :core:model:test :core:domain:test :core:data:test
+
+# 只构建纯 Kotlin 两层 —— 不需要 Android SDK
+./gradlew :core:model:build :core:domain:build
+
+# 数据层 —— 需要 Android SDK（compileSdk = 36）
+./gradlew :core:data:assembleDebug
 ```
+
+> 环境要求：JDK 17 + Android SDK（platform-36 / build-tools 36.0.0）。本机工具链、一键脚本与 CI 说明见
+> 仓库根 [`../../README.md`](../../README.md) §二、[`../../scripts/README.md`](../../scripts/README.md)。
 
 ### 在 app 里使用
 
@@ -205,8 +219,9 @@ val repository = ReplyRepository(
 
 ### 组装整个应用
 
-`ServiceLocator` 还没重写（它属于下一阶段）。照着原版写即可，原始 Java 在
-`restored/source/com/mouthpiece/app/ServiceLocator.java`：
+`ServiceLocator` 已按下面的形状重写为 Kotlin：`../app/src/main/java/com/mouthpiece/app/ServiceLocator.kt`
+（由 `MouthpieceApp` 在应用启动时 `init`）。原始 Java 参考在仓库根
+`../../source/com/mouthpiece/app/ServiceLocator.java`（反编译产物，仅作行为参考）：
 
 ```kotlin
 object ServiceLocator {
@@ -244,6 +259,25 @@ object ServiceLocator {
 ## 七、验证结果
 
 不是「写完就交」，是真的编译并跑过了。
+
+### 本次基线复验（M0，真实 Gradle）
+
+做工程化改进时，在本机用仓库内 Gradle Wrapper 重新跑了真实构建：
+
+```
+cd android-project
+./gradlew :core:model:test :core:domain:test :core:data:test
+→  :core:domain OK (58 tests) + :core:data OK (31 tests) = 89 tests 全绿
+   （debug / release 两个变体各跑一次，合计 120 次执行）
+./gradlew :app:assembleDebug
+→  BUILD SUCCESSFUL（:app 已 Kotlin 化，依赖 :core:data）
+```
+
+M3 收尾时另外验证了 app 侧质量门禁：`:app:testDebugUnitTest` 通过（3 个测试类 / 16 用例）、
+`:app:lintDebug` **0 errors / 3 warnings**、`:app:assembleRelease` 成功（R8 后未签名包 1.29 MB）。
+core 结论未变：三模块单测全绿，详见仓库根 [`../../README.md`](../../README.md) §一。
+
+下面「编译 / 单元测试」两小节是 core 重构完成时用独立 Kotlin 编译器验证的记录，保留作为对照。
 
 ### 编译（按依赖顺序）
 
@@ -296,3 +330,8 @@ cd android-project && ./gradlew :core:model:test :core:domain:test :core:data:te
 这两块建议在接上设备后补集成测试（Robolectric 或 instrumented test）。
 
 `ai/OpenAiCompatGateway` 走真实 `HttpURLConnection`，同理只做了编译验证。
+
+`:app` 的 UI / 推送同样**没有设备验证**（本机无模拟器 / 真机）：已有 3 个纯 JVM 测试类 / 16 用例、
+Lint（0 errors / 3 warnings）与 release 构建通过，但交互、推送、分享、持久化的运行时行为仍未验证；已知限制见
+[`../../docs/07-源码完整性与已知限制.md`](../../docs/07-源码完整性与已知限制.md) §7.5 与
+[`../../改进计划.md`](../../改进计划.md) 的风险项 R1/R2。

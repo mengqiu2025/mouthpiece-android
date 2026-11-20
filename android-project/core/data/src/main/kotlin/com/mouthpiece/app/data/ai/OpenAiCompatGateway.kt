@@ -1,7 +1,9 @@
 package com.mouthpiece.app.data.ai
 
 import com.mouthpiece.app.model.AppSettings
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -29,7 +31,15 @@ class OpenAiCompatGateway(
 ) : AiGateway {
 
     override suspend fun complete(system: String, user: String, temperature: Float): String =
-        request(system, user, temperature)
+        try {
+            // 端到端总超时（含连接 + 单次读 + 可能的重试），与原实现一致：
+            // 超时后抛 IOException 而不是 CancellationException，让仓储层走「离线兜底」而不是被当作取消透传。
+            withTimeout(AiTimeouts.TOTAL_MS) {
+                request(system, user, temperature)
+            }
+        } catch (_: TimeoutCancellationException) {
+            throw IOException("请求超时（40 秒），请检查网络后重试")
+        }
 
     private suspend fun request(system: String, user: String, temperature: Float): String {
         val config = settingsProvider()

@@ -1,6 +1,7 @@
 # ---- Android / Gradle 构建产物 ----
 build/
 .gradle/
+.kotlin/
 local.properties
 *.iml
 .idea/
@@ -21,3 +22,14 @@ desktop.ini
 *.ap_
 *.dex
 *.jar
+
+# 例外：Gradle Wrapper 的 jar 必须入库，否则 clone 后 ./gradlew 不可用
+# 注意：带斜杠的例外模式相对 .gitignore 所在目录锚定，工程在子目录里，必须用 **/
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# ---- 发布签名口令（不入库）----
+keystore.properties
+!keystore.properties.example
+
+# ---- 构建日志 ----
+*.log

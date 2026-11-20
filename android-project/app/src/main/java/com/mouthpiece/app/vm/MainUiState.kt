@@ -1,0 +1,59 @@
+package com.mouthpiece.app.vm
+
+import com.mouthpiece.app.domain.style.StyleCatalog
+import com.mouthpiece.app.model.GenState
+import com.mouthpiece.app.model.QuotaState
+import com.mouthpiece.app.model.ReplyKey
+import com.mouthpiece.app.model.Scene
+import com.mouthpiece.app.model.StylePreset
+
+/**
+ * 首页 / 结果页的完整 UI 状态。
+ *
+ * 字段顺序与默认值严格对齐反编译产物 `MainUiState` 的合成构造器
+ * （默认参数掩码 32767 对应的 15 个默认值）。
+ */
+data class MainUiState(
+    val incoming: String = "",
+    val scene: Scene = Scene.ALL,
+    val selectedStyleIds: List<String> = StyleCatalog.defaultSelection,
+    val strength: Int = 3,
+    val extraHint: String = "",
+    val personaId: String? = null,
+    val genState: GenState = GenState.Idle,
+    val showResult: Boolean = false,
+    val message: String? = null,
+    val quota: QuotaState = QuotaState(0, 10, false),
+    val aiReady: Boolean = false,
+    val sharing: Boolean = false,
+    val aiError: String? = null,
+    val inputTruncated: Boolean = false,
+    val favoriteKeys: Set<ReplyKey> = emptySet(),
+) {
+    /** 当前场景下已选中的风格。懒加载，与原实现的 `selectedStyles$delegate` 一致。 */
+    val selectedStyles: List<StylePreset> by lazy {
+        StyleCatalog.selectedInScene(selectedStyleIds, scene)
+    }
+
+    /** 原实现构造函数里算好的派生值：输入非空 + 未超软上限 + 当前场景内有选中风格。 */
+    val canGenerate: Boolean =
+        !incoming.isBlank() &&
+            incoming.trim().length <= 600 &&
+            StyleCatalog.hasSelectionInScene(selectedStyleIds, scene)
+
+    /** 配额文案：会员固定「会员 · 无限次」，否则显示今日剩余。 */
+    val quotaText: String
+        get() = if (quota.isPro) {
+            "会员 · 无限次"
+        } else {
+            "今日剩余 ${quota.remaining}/${quota.limit} 次"
+        }
+
+    /** 输入超过软提示上限（600 字，trim 后计）。 */
+    val inputOverLimit: Boolean
+        get() = incoming.trim().length > 600
+
+    /** 该条回复是否已收藏（按 `(trim 后的原话, 回复内容)` 去重键判定）。 */
+    fun isFavorite(replyText: String): Boolean =
+        favoriteKeys.contains(ReplyKey(incoming.trim(), replyText))
+}

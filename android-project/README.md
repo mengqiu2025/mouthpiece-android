@@ -1,23 +1,27 @@
 # android-project — 重建的 Gradle 工程（模块化结构）
 
-这个目录下有**四个模块**，按职责分层，依赖方向单向向下。
+这个目录是**已构建完成的 Gradle 工程**（M0–M3 全部通过）：四个模块按职责分层，依赖方向单向向下。
 
 | 模块 | 插件 | 内容 | 能否编译 |
 | --- | --- | --- | --- |
 | **`:core:model`** | `kotlin("jvm")` | 纯数据模型（11 个类型） | ✅ 纯 JVM，无需 Android SDK |
 | **`:core:domain`** | `kotlin("jvm")` | 业务规则（风格目录 / 提示词 / 安全过滤 / 离线模板） | ✅ 纯 JVM，无需 Android SDK |
-| **`:core:data`** | `com.android.library` | AI 网关 / 生成编排 / 持久化 / 分享卡片 | ✅ 需要 Android SDK |
-| `:app` | `com.android.application` | 恢复出的源码（Java），UI / ViewModel / 推送层 | ❌ 不能，需按 Kotlin 重写 |
+| **`:core:data`** | `com.android.library` | AI 网关 / 生成编排 / 持久化 / 分享卡片 | ✅ 需要 Android SDK（compileSdk 36） |
+| `:app` | `com.android.application` | **Kotlin 重写后的应用**：入口 / DI / VM / 推送 / 主题 / 通用组件 / 5 个屏幕 | ✅ 完成（M1–M3）：`assembleDebug`、`testDebugUnitTest`、`lintDebug`、`assembleRelease` 均通过 |
+
+> 当前工程状态与里程碑见仓库根 [`README.md`](../README.md) 与 [`改进计划.md`](../改进计划.md)。
+> 原始 App 的逆向资料在仓库根 [`source/`](../source/)（104 个反编译 Java，**唯一行为参考**）。
 
 ```
 android-project/
+├── gradlew / gradlew.bat / gradle/wrapper/   Gradle Wrapper 8.14.3（jar 必须入库）
 ├── settings.gradle.kts              include(":core:model", ":core:domain", ":core:data", ":app")
-├── build.gradle.kts
-├── gradle.properties
+├── build.gradle.kts                 根插件声明（版本固定）
+├── gradle.properties                jvmargs / parallel=false / caching
 ├── gradle/libs.versions.toml        依赖版本（全部来自 APK 实测）
 │
 ├── core/
-│   ├── README.md                    ← 模块划分、文件对照表、5 处工具输出错误修正、验证结果
+│   ├── README.md                    ← 模块划分、文件对照表、已修正问题、验证结果
 │   │
 │   ├── model/                       ★ 纯 Kotlin 数据模型（零 Android 依赖）
 │   │   ├── build.gradle.kts
@@ -56,13 +60,23 @@ android-project/
 │           │   └── share/ShareCardRenderer.kt       Canvas 手绘分享卡片
 │           └── test/kotlin/com/mouthpiece/app/data/   3 个测试类 / 31 用例
 │
-└── app/                             ⚠️ 恢复 Java，参考用
-    ├── build.gradle.kts             已依赖 :core:data
+└── app/                             ★ Kotlin 重写完成（M1–M3）
+    ├── build.gradle.kts             依赖 :core:data；release 签名骨架；app 单测目录
     ├── proguard-rules.pro
-    └── src/main/
-        ├── AndroidManifest.xml
-        ├── java/com/mouthpiece/app/ 76 个 .java（ui / vm / push / 入口）
-        └── res/
+    └── src/
+        ├── main/
+        │   ├── AndroidManifest.xml
+        │   ├── java/com/mouthpiece/app/
+        │   │   ├── AppInfo.kt / ServiceLocator.kt / MouthpieceApp.kt / MainActivity.kt
+        │   │   ├── ui/   AppRoot.kt、Tab.kt、theme/、components/（12 个通用组件）、
+        │   │   │         screens/（Home / Result / History / Persona / Settings 5 个屏幕）
+        │   │   ├── vm/   MainUiState、MainViewModel、History/Persona/Settings VM、VmFactory
+        │   │   └── push/ PushTime、DailyTip、DailyTipCatalog、PushNotifier、PushScheduler、DailyPushWorker
+        │   └── res/                        精简后的业务必需资源
+        ├── reference/
+        │   └── java/com/mouthpiece/app/     ⚠️ 反编译 Java 参考（76 个文件，不参与编译）
+        └── test/
+            └── kotlin/com/mouthpiece/app/   push/PushTimeTest、push/DailyTipCatalogTest、vm/MainUiStateTest（16 用例）
 ```
 
 ---
@@ -84,24 +98,47 @@ android-project/
 
 ---
 
-## 二、`:core:*` 能编译，`:app` 不能
+## 二、反编译 Java 已移出编译路径
 
-`:app` 里的 76 个 Java 文件是 jadx 从 **Kotlin 字节码**恢复出来的。原项目是 Kotlin + Compose，编译后语法糖已被抹平：
+`app/src/reference/java/` 里的 76 个 Java 文件是 jadx 从 **Kotlin 字节码**恢复出来的。原项目是 Kotlin + Compose，编译后语法糖已被抹平：
 
 - `suspend` → 带 `label` 字段的 `switch(label)` 状态机
 - `@Composable` → 带 `Composer` 参数的静态方法
 - `data class` → 手写的 `copy/equals/hashCode`
 - Compose lambda → `ComposableSingletons$XxxKt$lambda$<哈希>$1` 这类编译器生成类
 
-所以这些文件**能读不能编**。`:app` 的作用是「带索引的参考文档」——跳转、搜索、看结构都正常，只是满屏红色报错。
+所以这些文件**能读不能编**。它们的定位是「带索引的参考文档」：
 
-**`domain` 和 `data` 的 Java 已从 `:app` 移除**（改由 `:core:*` 提供），避免同名类冲突。完整 Java 参考在 `../source/`。
+- 不在任何 `sourceSets` 里，**不参与编译**，也不影响 `assembleDebug`；
+- Android Studio 仍会索引它们、可能显示红色报错，可把 `app/src/reference` 标记为 Plain Text / Excluded 消除干扰；
+- 仓库根 `../source/` 还有完整 104 个文件的恢复源码，是**行为参考的唯一权威**；
+- `domain` 和 `data` 的原 Java 已由 `:core:*` 用 Kotlin 重写，不再保留在 `:app`，避免同名类冲突。
 
 ---
 
-## 三、怎么用
+## 三、构建 / 检查 / 测试
 
-### 编译
+### 3.1 前置条件
+
+| 组件 | 版本 | 说明 |
+| --- | --- | --- |
+| JDK | 17 | `sourceCompatibility` / `targetCompatibility` / `jvmTarget` = 17 |
+| Android SDK | platform-36 + build-tools 35.0.0（AGP 8.12 默认）/ 36.0.0 | `compileSdk = 36`；`:core:model` / `:core:domain` 可不需要 |
+| Gradle | 8.14.3（用仓库内 Wrapper） | `./gradlew`，无需全局安装 |
+| `local.properties` | 不入库 | 内容 `sdk.dir=<SDK 路径>`；Android Studio 打开工程会自动生成 |
+
+### 3.2 一键脚本（仓库根）
+
+```bash
+bash scripts/build.sh            # 构建 debug APK
+bash scripts/check.sh            # 核心层单测 + app debug 构建（= CI 门禁）
+bash scripts/check.sh --app-tests # 额外跑 :app 单测（3 类 / 16 用例）
+bash scripts/check.sh --lint     # 额外跑 :app:lintDebug
+```
+
+脚本会探测 `JAVA_HOME` / `ANDROID_HOME`（含本机工具链路径），说明见 [`../scripts/README.md`](../scripts/README.md)。
+
+### 3.3 直接使用 Gradle Wrapper
 
 ```bash
 cd android-project
@@ -109,39 +146,82 @@ cd android-project
 # 纯 Kotlin 两层 —— 不需要 Android SDK
 ./gradlew :core:model:build :core:domain:build
 
-# 数据层 + 单元测试 —— 需要 Android SDK（compileSdk = 36）
-./gradlew :core:data:assembleDebug :core:data:test
+# 数据层 —— 需要 Android SDK（compileSdk = 36）
+./gradlew :core:data:assembleDebug
 
-# 三个模块的测试一起跑
+# core 三个模块的单元测试（domain 58 + data 31 = 89 用例；debug/release 变体各跑一次）
 ./gradlew :core:model:test :core:domain:test :core:data:test
+
+# app 构建（M2 门禁）
+./gradlew :app:assembleDebug
+# 产物：app/build/outputs/apk/debug/app-debug.apk（10.34 MB）
+
+# app 单元测试（3 个测试类 / 16 用例，纯 JVM，无需设备）
+./gradlew :app:testDebugUnitTest
+
+# Android Lint（0 errors / 3 warnings）
+./gradlew :app:lintDebug
+# 报告：app/build/reports/lint-results-debug.html
+
+# release 构建（未配置签名时产出未签名包）
+./gradlew :app:assembleRelease
+# 产物：app/build/outputs/apk/release/app-release-unsigned.apk（R8 后 1.29 MB）
 ```
 
-### 在 Android Studio 里浏览恢复源码
+### 3.4 CI
 
-直接打开这个目录。`:core:*` 正常，`:app` 会有大量报错 —— 把它当参考文档用。
+仓库根 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)：push / PR 到 `main` 时在 `ubuntu-latest` 上跑 JDK 17 + Android SDK 36 + Gradle Wrapper，执行
 
-### 继续重写剩下的部分
+```bash
+./gradlew --console=plain --stacktrace \
+  :core:model:test :core:domain:test :core:data:test :app:assembleDebug
+```
 
-按依赖顺序，下面这些都可以立刻开写（它们只依赖 `:core:data`）：
+并上传 `app-debug.apk` 作为 artifact。
 
-| 顺序 | 文件 | 原 Java 参考 |
+> CI 门禁只跑 core 单测 + `:app:assembleDebug`（控制时长）；`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 属于 M3 本地验收命令，见 §3.3 / §3.6。
+
+### 3.5 release 签名
+
+`app/build.gradle.kts` 带 release 签名骨架，读取 `android-project/keystore.properties` 或仓库根 `../keystore.properties`（模板见 [`../keystore.properties.example`](../keystore.properties.example)）。**未配置时自动降级为未签名包** `app-release-unsigned.apk`，不影响 `assembleDebug`。详见 [`../scripts/README.md`](../scripts/README.md) §四。
+
+### 3.6 最终验收（M2 / M3 实测）
+
+| 验收项 | 命令 | 结果 |
 | --- | --- | --- |
-| 1 | `ServiceLocator.kt` + `MouthpieceApp.kt` | `../source/com/mouthpiece/app/ServiceLocator.java` |
-| 2 | `AppInfo.kt` | `../source/com/mouthpiece/app/AppInfo.java` |
-| 3 | `vm/MainUiState.kt` + `MainViewModel.kt` | `../source/com/mouthpiece/app/vm/` |
-| 4 | `vm/AppViewModels.kt`（History / Persona / Settings VM + VmFactory） | 同上 |
-| 5 | `push/*.kt`（5 个，完全独立） | `../source/com/mouthpiece/app/push/` |
-| 6 | `ui/*.kt`（7 个 Compose 文件，工作量最大） | `../source/com/mouthpiece/app/ui/` |
-
-`MainViewModel` 的生成流程（并发、计费时机、错误收集）已经完整恢复，见 `../docs/05-功能规则清单.md` §5.2。
+| debug 构建 | `:app:assembleDebug` | 成功，`app-debug.apk` **10.34 MB** |
+| app 单测 | `:app:testDebugUnitTest` | 通过，3 个测试类 / **16 用例** |
+| Android Lint | `:app:lintDebug` | **0 errors / 3 warnings**（均为有意保留） |
+| release 构建 | `:app:assembleRelease` | 成功，R8 后未签名包 **1.29 MB** |
+| 包信息 | `aapt2 dump badging` | 包名/versionCode/versionName/minSdk/targetSdk/label/launchable 与原包一致 |
 
 ---
 
-## 四、关键版本（勿随意改动）
+## 四、重写成果与后续维护
+
+`:core:*` 与 `:app` 的 Kotlin 重写均已完成（M2）：
+
+| 层 | 内容 | 状态 |
+| --- | --- | --- |
+| core | `model` / `domain` / `data` 三模块（29 个主源码文件 + 7 个测试类） | ✅ 完成 |
+| app 入口与装配 | `AppInfo` / `ServiceLocator` / `MouthpieceApp` / `MainActivity` / `ui/theme` / `ui/Tab` | ✅ 完成 |
+| app VM | `MainUiState` / `MainViewModel` / History / Persona / Settings VM / `VmFactory` | ✅ 完成 |
+| app 推送 | `push/*`（`PushTime` / `DailyTip` / `DailyTipCatalog` / `PushNotifier` / `PushScheduler` / `DailyPushWorker`） | ✅ 完成 |
+| app UI | `ui/AppRoot` 真实集成 + `ui/components`（12 个通用组件）+ `ui/screens`（5 个屏幕） | ✅ 完成 |
+| 测试与质量 | core 89 用例、app 16 用例、Lint 0 errors / 3 warnings | ✅ 通过 |
+| 发布产物 | debug APK 10.34 MB；release 未签名包 1.29 MB | ✅ 通过 |
+
+后续修改的硬约束（[`../改进计划.md`](../改进计划.md) §5 并行契约）：不改包名 / 版本 / SDK / 业务规则 / 数据格式 / 中文文案；不新增运行时依赖；屏幕只接收「状态 + 回调」、不持有 ViewModel；改 UI 前先读 [`../docs/05-功能规则清单.md`](../docs/05-功能规则清单.md)（行为规则与验收清单）与 [`../docs/07-源码完整性与已知限制.md`](../docs/07-源码完整性与已知限制.md)。反编译 Java 只作检索参考（`src/reference/java/`），仓库根 `../source/`（104 文件）是唯一行为参考。
+
+> **仍无设备 / 模拟器验证**：交互、推送、分享、持久化的真机行为需接设备后按 docs/05 清单做冒烟测试。`MainViewModel` 的生成流程（并发、计费时机、错误收集）已完整恢复，验收依据见 [`../docs/05-功能规则清单.md`](../docs/05-功能规则清单.md) §5.2。
+
+---
+
+## 五、关键版本（勿随意改动）
 
 ```
 AGP            8.12.0
-Gradle         8.14.3
+Gradle         8.14.3（gradle/wrapper/gradle-wrapper.properties）
 Kotlin         2.1.20
 Java           17
 compileSdk     36

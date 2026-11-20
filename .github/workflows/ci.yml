@@ -1,0 +1,112 @@
+# 嘴替（mouthpiece）持续集成
+#
+# 目标：每次推送 / PR 时验证「核心层单测全绿 + :app debug 包可构建」，并保存 APK 产物。
+#
+# 触发条件：
+#   - push 到 main 分支
+#   - 向 main 分支提 PR（pull_request）
+#   - 手动触发（workflow_dispatch，Actions 页面「Run workflow」）
+#
+# 运行环境：
+#   - ubuntu-latest + Temurin JDK 17（工程 sourceCompatibility/targetCompatibility/jvmTarget = 17）
+#   - Android SDK：platforms;android-36 + build-tools（AGP 8.12 默认 35.0.0，本机工具链另有 36.0.0，两者都装）
+#     缺了 platform-36 会在 compileSdk=36 处失败；缺了 AGP 默认的 build-tools 则可能触发 SDK 自动下载
+#   - Gradle 8.14.3：走仓库内 Gradle Wrapper（android-project/gradlew）。注意 wrapper jar 必须入库，
+#     仓库根 .gitignore 需放行 android-project/gradle/wrapper/gradle-wrapper.jar，否则 ./gradlew 无法启动。
+#
+# 本地等价命令（见 scripts/check.sh）：
+#   cd android-project
+#   ./gradlew --console=plain :core:model:test :core:domain:test :core:data:test :app:assembleDebug
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# 只读仓库内容，够用（不上传 release、不写 PR 评论）
+permissions:
+  contents: read
+
+# 同一分支的重复推送取消上一次运行，省 CI 分钟
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: core 单测 + :app assembleDebug
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    # 所有 run 步骤默认在 android-project/ 下执行（Gradle 工程根目录）
+    defaults:
+      run:
+        working-directory: android-project
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 JDK 17（Temurin）
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 安装 Android SDK（platform-36 / build-tools 35.0.0 + 36.0.0）
+        # setup-android@v3 默认只装 tools + platform-tools，并自动接受 SDK 许可；
+        # compileSdk=36 与 AGP 8.12 需要显式指定平台和构建工具版本。
+        # AGP 8.12 的默认 build-tools 是 35.0.0（最低也是 35.0.0），本机工具链另有 36.0.0，两者都装以
+        # 避免依赖 AGP 的 SDK 自动下载。
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0 build-tools;36.0.0 platform-tools'
+          log-accepted-android-sdk-licenses: false
+
+      - name: 校验 Gradle Wrapper 可用
+        # 兜底两件事：① Linux 上 gradlew 需要可执行位；② wrapper jar 必须随仓库提交。
+        run: |
+          chmod +x gradlew
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            echo "::error file=android-project/gradle/wrapper/gradle-wrapper.jar::缺少 Gradle Wrapper jar，./gradlew 无法启动。请确认该文件已入库（仓库根 .gitignore 需放行 android-project/gradle/wrapper/gradle-wrapper.jar）。"
+            exit 1
+          fi
+
+      - name: 配置 Gradle（依赖缓存 + Wrapper 校验）
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 打印工具链版本
+        run: |
+          java -version
+          ./gradlew --version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms"
+          ls "$ANDROID_HOME/build-tools"
+
+      - name: 构建（core 单测 + :app assembleDebug）
+        run: >
+          ./gradlew --console=plain --stacktrace
+          :core:model:test :core:domain:test :core:data:test :app:assembleDebug
+
+      - name: 上传 debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android-project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 失败时上传测试报告
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            android-project/**/build/reports/tests/**
+            android-project/**/build/test-results/**
+          if-no-files-found: ignore
+          retention-days: 7
