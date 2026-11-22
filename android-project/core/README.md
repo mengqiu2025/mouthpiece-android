@@ -331,7 +331,6 @@ cd android-project && ./gradlew :core:model:test :core:domain:test :core:data:te
 
 `ai/OpenAiCompatGateway` 走真实 `HttpURLConnection`，同理只做了编译验证。
 
-`:app` 的 UI / 推送同样**没有设备验证**（本机无模拟器 / 真机）：已有 3 个纯 JVM 测试类 / 16 用例、
-Lint（0 errors / 3 warnings）与 release 构建通过，但交互、推送、分享、持久化的运行时行为仍未验证；已知限制见
-[`../../docs/07-源码完整性与已知限制.md`](../../docs/07-源码完整性与已知限制.md) §7.5 与
+`:app` 的 UI / 推送已在 **Android 16（API 36）模拟器**上完成一轮冒烟（2026-11-22）：安装、启动、首页、离线/AI 生成、计费、缓存、安全过滤、历史、档案、设置、推送、分享卡片、外部文本、持久化、清空、深色模式均通过，无崩溃 / 无 ANR；测试证据与报告在本地 `deliverables/emulator-smoke/`（未入库）。仍缺**真机**验证，已知限制见
+[`../../docs/07-源码完整性与已知限制.md`](../../docs/07-源码完整性与已知限制.md) §7.0 与
 [`../../改进计划.md`](../../改进计划.md) 的风险项 R1/R2。

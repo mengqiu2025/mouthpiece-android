@@ -25,9 +25,12 @@
 | core 单测 | `./gradlew :core:model:test :core:domain:test :core:data:test` | 通过：`:core:domain` 58 用例 + `:core:data` 31 用例（debug / release 两个变体各跑一次，合计 120 次执行） |
 | app 单测 | `./gradlew :app:testDebugUnitTest` | 通过：3 个测试类 / 16 用例（`PushTimeTest` 5、`DailyTipCatalogTest` 5、`MainUiStateTest` 6） |
 | Android Lint | `./gradlew :app:lintDebug` | **0 errors / 3 warnings**（`app_slogan` 未使用、2 个 adaptive icon 缺 monochrome —— 均有意保留以与原 APK 一致） |
-| debug 构建 | `./gradlew :app:assembleDebug` | `app-debug.apk` **10.34 MB**，SHA256 `D6B3F525C4695EC8EC93D9698EB907EFAD551B71B89D55D530CCFF06179898D4` |
+| debug 构建 | `./gradlew :app:assembleDebug` | `app-debug.apk` **10.34 MB**，SHA256 `28692DAF25DA9E60D94E76969F66B5693A7086E5AEFB4C7682984F1949927285` |
 | release 构建 | `./gradlew :app:assembleRelease` | R8 混淆后 `app-release-unsigned.apk` **1.29 MB**（无 `keystore.properties`，未签名），SHA256 `EA0B19A9517A3920BD81079F84EADA0FCA80A0BECF6E847EE8603E3F4B3BD55F` |
 | 包信息校验 | `aapt2 dump badging` | debug / release 均：包名 `com.mouthpiece.app`、versionCode 5、versionName 0.1.4、minSdk 26、targetSdk 36、label 嘴替、launchable `MainActivity` |
+| 模拟器冒烟（2026-11-22） | Android 16（API 36）x86_64 模拟器 | 28 个用例全部通过（含 mock AI 成功/失败/缓存/400 重试/安全拦截、推送权限与通知、分享卡片水印、持久化、清空、深色模式），**无崩溃 / 无 ANR**；报告见本地 `deliverables/emulator-smoke/模拟器冒烟测试报告.md`（不入库） |
+
+> 注：debug APK 的二进制受 debug 签名与打包元数据影响，**重复 `assembleDebug` 的 SHA256 可能不同**；表中为本次交付产物实测值（构建输入代码/资源相同，仅打包元数据差异）。release 包同理。
 
 已实测的冻结基线（**不要改**）：包名 `com.mouthpiece.app`、`versionCode 5` / `versionName 0.1.4`、minSdk 26 / targetSdk 36 / compileSdk 36、AGP 8.12.0 / Gradle 8.14.3 / Kotlin 2.1.20 / JDK 17，均与原发布包一致。
 
@@ -269,7 +272,7 @@ cd android-project
 1. **不改**包名 / 版本号 / SDK 等级 / 页面结构 / 全部中文文案 / 业务规则 / 数据格式；**不新增运行时依赖**。
 2. core 里已修正的 5 处工具输出错误**保留**（见 [`android-project/core/README.md`](android-project/core/README.md) §三），不要「改回去」。
 3. 改 UI / VM 前先读 [`docs/05-功能规则清单.md`](docs/05-功能规则清单.md)（行为规则与验收清单）和 [`docs/07`](docs/07-源码完整性与已知限制.md)（恢复损失与不确定点）。
-4. **仍无设备 / 模拟器参与运行时验证**：真机行为（UI 交互、推送、分享卡片、持久化）需接设备后按 docs/05 清单做冒烟测试；详见 [`docs/07`](docs/07-源码完整性与已知限制.md) §7.0。
+4. **模拟器冒烟已完成（2026-11-22）**：Android 16（API 36）x86_64 模拟器上完成安装/启动、生成（离线 + mock AI 成功/失败/缓存/重试/安全拦截）、计费、历史、档案、设置、推送权限与预览、分享卡片、外部文本、持久化、清空、深色模式与横屏检查，**无崩溃 / 无 ANR**；证据与报告在本地 `deliverables/emulator-smoke/`（未入库）。**真机**（真实 AI 服务网络、到点推送、省电策略、商店分发）仍需补测；详见 [`docs/07`](docs/07-源码完整性与已知限制.md) §7.0。
 5. 安全词表覆盖缺口（D1）、会员支付未实现（D3）等产品层决策保持原样，需作者决定是否改。
 
 ### 5.6 用 Android Studio 打开工程
