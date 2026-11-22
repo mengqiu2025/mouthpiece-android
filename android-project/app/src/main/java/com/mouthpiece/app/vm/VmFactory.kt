@@ -9,7 +9,8 @@ import com.mouthpiece.app.ServiceLocator
  * 四个 ViewModel 的工厂（`viewModelFactory { initializer { } }`）。
  *
  * 依赖统一从 [ServiceLocator] 取；`MainViewModel` 额外需要 Application Context
- * （剪贴板 / 分享 Intent）。
+ * （剪贴板 / 分享 Intent）与分享渲染器提供者 —— 后者传 lambda 而不是实例，
+ * 保证 `ShareCardRenderer`（构造时创建 14 个 Paint 与 2 个 Typeface）首次分享时才真正创建。
  */
 object VmFactory {
 
@@ -20,7 +21,7 @@ object VmFactory {
                 settings = ServiceLocator.settings,
                 personas = ServiceLocator.personas,
                 history = ServiceLocator.history,
-                cards = ServiceLocator.cardRenderer,
+                cardsProvider = { ServiceLocator.cardRenderer },
                 appContext = ServiceLocator.context(),
             )
         }

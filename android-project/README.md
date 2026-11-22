@@ -38,7 +38,7 @@ android-project/
 │   │       │   ├── prompt/PromptBuilder.kt          提示词组装
 │   │       │   ├── prompt/LocalTemplateEngine.kt    离线兜底 + 意图识别
 │   │       │   └── safety/SafetyFilter.kt           三层安全过滤
-│   │       └── test/kotlin/com/mouthpiece/app/domain/  4 个测试类 / 58 用例
+│   │       └── test/kotlin/com/mouthpiece/app/domain/  5 个测试类 / 63 用例
 │   │
 │   └── data/                        ★ Android 数据层
 │       ├── build.gradle.kts
@@ -58,7 +58,7 @@ android-project/
 │           │   ├── storage/HistoryCodec.kt          JSON 编解码
 │           │   ├── storage/HistoryMutations.kt      纯函数变换
 │           │   └── share/ShareCardRenderer.kt       Canvas 手绘分享卡片
-│           └── test/kotlin/com/mouthpiece/app/data/   3 个测试类 / 31 用例
+│           └── test/kotlin/com/mouthpiece/app/data/   7 个测试类 / 60 用例
 │
 └── app/                             ★ Kotlin 重写完成（M1–M3）
     ├── build.gradle.kts             依赖 :core:data；release 签名骨架；app 单测目录
@@ -76,7 +76,7 @@ android-project/
         ├── reference/
         │   └── java/com/mouthpiece/app/     ⚠️ 反编译 Java 参考（76 个文件，不参与编译）
         └── test/
-            └── kotlin/com/mouthpiece/app/   push/PushTimeTest、push/DailyTipCatalogTest、vm/MainUiStateTest（16 用例）
+            └── kotlin/com/mouthpiece/app/   push/PushTimeTest、push/DailyTipCatalogTest、vm/MainUiStateTest、vm/generation/GenerationCoordinatorTest、vm/history/HistoryFilterTest、ui/state/HomeUiStateTest、ui/state/ResultUiStateTest（46 用例）
 ```
 
 ---
@@ -132,7 +132,7 @@ android-project/
 ```bash
 bash scripts/build.sh            # 构建 debug APK
 bash scripts/check.sh            # 核心层单测 + app debug 构建（= CI 门禁）
-bash scripts/check.sh --app-tests # 额外跑 :app 单测（3 类 / 16 用例）
+bash scripts/check.sh --app-tests # 额外跑 :app 单测（7 类 / 46 用例）
 bash scripts/check.sh --lint     # 额外跑 :app:lintDebug
 ```
 
@@ -149,14 +149,14 @@ cd android-project
 # 数据层 —— 需要 Android SDK（compileSdk = 36）
 ./gradlew :core:data:assembleDebug
 
-# core 三个模块的单元测试（domain 58 + data 31 = 89 用例；debug/release 变体各跑一次）
+# core 三个模块的单元测试（domain 63 + data 60 = 123 用例；debug/release 变体各跑一次）
 ./gradlew :core:model:test :core:domain:test :core:data:test
 
 # app 构建（M2 门禁）
 ./gradlew :app:assembleDebug
-# 产物：app/build/outputs/apk/debug/app-debug.apk（10.34 MB）
+# 产物：app/build/outputs/apk/debug/app-debug.apk（10.44 MB）
 
-# app 单元测试（3 个测试类 / 16 用例，纯 JVM，无需设备）
+# app 单元测试（7 个测试类 / 46 用例，纯 JVM，无需设备）
 ./gradlew :app:testDebugUnitTest
 
 # Android Lint（0 errors / 3 warnings）
@@ -165,7 +165,7 @@ cd android-project
 
 # release 构建（未配置签名时产出未签名包）
 ./gradlew :app:assembleRelease
-# 产物：app/build/outputs/apk/release/app-release-unsigned.apk（R8 后 1.29 MB）
+# 产物：app/build/outputs/apk/release/app-release-unsigned.apk（R8 后 1.31 MB）
 ```
 
 ### 3.4 CI
@@ -189,10 +189,10 @@ cd android-project
 
 | 验收项 | 命令 | 结果 |
 | --- | --- | --- |
-| debug 构建 | `:app:assembleDebug` | 成功，`app-debug.apk` **10.34 MB** |
-| app 单测 | `:app:testDebugUnitTest` | 通过，3 个测试类 / **16 用例** |
+| debug 构建 | `:app:assembleDebug` | 成功，`app-debug.apk` **10.44 MB** |
+| app 单测 | `:app:testDebugUnitTest` | 通过，7 个测试类 / **46 用例** |
 | Android Lint | `:app:lintDebug` | **0 errors / 3 warnings**（均为有意保留） |
-| release 构建 | `:app:assembleRelease` | 成功，R8 后未签名包 **1.29 MB** |
+| release 构建 | `:app:assembleRelease` | 成功，R8 后未签名包 **1.31 MB** |
 | 包信息 | `aapt2 dump badging` | 包名/versionCode/versionName/minSdk/targetSdk/label/launchable 与原包一致 |
 
 ---
@@ -203,13 +203,13 @@ cd android-project
 
 | 层 | 内容 | 状态 |
 | --- | --- | --- |
-| core | `model` / `domain` / `data` 三模块（29 个主源码文件 + 7 个测试类） | ✅ 完成 |
+| core | `model` / `domain` / `data` 三模块（33 个主源码文件 + 12 个测试类） | ✅ 完成 |
 | app 入口与装配 | `AppInfo` / `ServiceLocator` / `MouthpieceApp` / `MainActivity` / `ui/theme` / `ui/Tab` | ✅ 完成 |
 | app VM | `MainUiState` / `MainViewModel` / History / Persona / Settings VM / `VmFactory` | ✅ 完成 |
 | app 推送 | `push/*`（`PushTime` / `DailyTip` / `DailyTipCatalog` / `PushNotifier` / `PushScheduler` / `DailyPushWorker`） | ✅ 完成 |
 | app UI | `ui/AppRoot` 真实集成 + `ui/components`（12 个通用组件）+ `ui/screens`（5 个屏幕） | ✅ 完成 |
-| 测试与质量 | core 89 用例、app 16 用例、Lint 0 errors / 3 warnings | ✅ 通过 |
-| 发布产物 | debug APK 10.34 MB；release 未签名包 1.29 MB | ✅ 通过 |
+| 测试与质量 | core 123 用例、app 46 用例、Lint 0 errors / 3 warnings | ✅ 通过 |
+| 发布产物 | debug APK 10.44 MB；release 未签名包 1.31 MB | ✅ 通过 |
 
 后续修改的硬约束（[`../改进计划.md`](../改进计划.md) §5 并行契约）：不改包名 / 版本 / SDK / 业务规则 / 数据格式 / 中文文案；不新增运行时依赖；屏幕只接收「状态 + 回调」、不持有 ViewModel；改 UI 前先读 [`../docs/05-功能规则清单.md`](../docs/05-功能规则清单.md)（行为规则与验收清单）与 [`../docs/07-源码完整性与已知限制.md`](../docs/07-源码完整性与已知限制.md)。反编译 Java 只作检索参考（`src/reference/java/`），仓库根 `../source/`（104 文件）是唯一行为参考。
 

@@ -1,5 +1,6 @@
 package com.mouthpiece.app.vm
 
+import androidx.compose.runtime.Immutable
 import com.mouthpiece.app.domain.style.StyleCatalog
 import com.mouthpiece.app.model.GenState
 import com.mouthpiece.app.model.QuotaState
@@ -12,7 +13,12 @@ import com.mouthpiece.app.model.StylePreset
  *
  * 字段顺序与默认值严格对齐反编译产物 `MainUiState` 的合成构造器
  * （默认参数掩码 32767 对应的 15 个默认值）。
+ *
+ * 稳定性：字段均为 val，集合字段（[selectedStyleIds] / [favoriteKeys]）在 ViewModel 侧
+ * 一律整体替换、从不原地修改，因此标注 [Immutable] 是安全的 —— 让 Compose 把本类当作
+ * 稳定类型；页面级收窄（`ui/state` 下各页面状态类）在此之上进一步减少无关字段触发的重组。
  */
+@Immutable
 data class MainUiState(
     val incoming: String = "",
     val scene: Scene = Scene.ALL,

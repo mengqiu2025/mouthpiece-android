@@ -12,45 +12,71 @@ import com.mouthpiece.app.data.storage.HistoryStore
 import com.mouthpiece.app.data.storage.PersonaStore
 import com.mouthpiece.app.data.storage.SettingsStore
 import com.mouthpiece.app.domain.safety.SafetyFilter
-import com.mouthpiece.app.domain.style.StyleCatalog
-import com.mouthpiece.app.model.GenState
 import com.mouthpiece.app.model.Reply
 import com.mouthpiece.app.model.ReplyKey
-import com.mouthpiece.app.model.ReplyRequest
-import com.mouthpiece.app.model.ReplySource
 import com.mouthpiece.app.model.Scene
-import com.mouthpiece.app.model.StylePreset
-import kotlinx.coroutines.Dispatchers
+import com.mouthpiece.app.vm.generation.GenerationLauncher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.CancellationException
 
 /**
  * 生成 / 结果页的状态机（首页与结果页共用一个 ViewModel）。
  *
- * 业务规则来源：`docs/05` §5.2；行为逐条对齐反编译产物 `MainViewModel`，
- * 其中 `startGeneration` 的协程主体按字节码（jadx `-m fallback`）恢复。
+ * 拆分后只保留三类职责：
+ * 1. **状态持有**：[ui] 的读写，以及设置 / 配额 / 人设 / 收藏键的订阅；
+ * 2. **Android 副作用**：剪贴板、分享卡片渲染与分享 Intent、历史沉淀；
+ * 3. **输入与选择项事件**：把 UI 回调转成状态更新（输入截断、强度夹取、风格上限等规则）。
+ *
+ * 生成流程（前置校验 → 并发生成 → 计费 → Done）在 [GenerationLauncher]；
+ * 并发编排与计费判定分别在 `vm/generation/GenerationCoordinator` 与 `:core:domain`
+ * 的 `QuotaBilling`。业务规则来源：`docs/05` §5.2；行为逐条对齐拆分前的实现
+ * （其中生成协程主体按反编译字节码恢复）。
  */
 class MainViewModel(
     private val repository: ReplyRepository,
     private val settings: SettingsStore,
     private val personas: PersonaStore,
     private val history: HistoryStore,
-    private val cards: ShareCardRenderer,
+    /** 分享卡片渲染器提供者：懒加载，第一次分享时才真正构造（14 个 Paint + 2 个 Typeface，不占冷启动）。 */
+    private val cardsProvider: () -> ShareCardRenderer,
     private val appContext: Context,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(MainUiState())
     val ui: StateFlow<MainUiState> = _ui.asStateFlow()
+
+    /**
+     * 组合根（[com.mouthpiece.app.ui.AppRoot]）用的两个派生流。
+     *
+     * 为什么单独暴露：AppRoot 只关心「是否展示结果页」和「全局提示」，若直接订阅
+     * [ui] 整份状态，输入框每敲一个字都会让根重组。这里用 map + distinctUntilChanged
+     * 收窄成两个独立 StateFlow，并用 lifecycle 的 `collectAsStateWithLifecycle()`
+     * 直接订阅（StateFlow 重载，初值取自流本身，组合内不读 `.value`）。
+     */
+    val showResult: StateFlow<Boolean> = _ui
+        .map { it.showResult }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** 全局提示文案；Snackbar 展示后由 [consumeMessage] 清空。 */
+    val message: StateFlow<String?> = _ui
+        .map { it.message }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** 生成流程编排器（校验 / 状态流转 / 计费），状态读写共用 [_ui]。 */
+    private val generation = GenerationLauncher(repository, settings, personas, _ui)
 
     /** 当前/上一次生成任务，`generate` 与 `regenerate` 都会先取消它。 */
     private var generationJob: Job? = null
@@ -149,110 +175,16 @@ class MainViewModel(
     }
 
     /**
-     * 生成前置校验（顺序固定）→ 发起并发生成协程。
+     * 前置校验同步执行（不通过立即弹提示），通过后取消上一次生成任务并发起新任务。
      *
-     * 校验顺序：安全过滤 → 当前场景内至少一种风格 → 配额，任一不过只弹提示。
+     * 校验与计划组装（含 seed / 请求）都在 [GenerationLauncher.prepare] 里，
+     * 这里只负责「取消旧任务 + 在 viewModelScope 里跑新任务」。
      */
     private fun startGeneration(bypassCache: Boolean) {
-        val state = _ui.value
-        val input = state.incoming.trim()
-
-        val inputError = SafetyFilter.validateInput(input)
-        if (inputError != null) {
-            _ui.update { it.copy(message = inputError) }
-            return
-        }
-
-        val styles = StyleCatalog.selectedInScene(state.selectedStyleIds, state.scene)
-        if (styles.isEmpty()) {
-            _ui.update { it.copy(message = "至少选一种风格") }
-            return
-        }
-
-        val quotaError = settings.checkQuota()
-        if (quotaError != null) {
-            _ui.update { it.copy(message = quotaError) }
-            return
-        }
-
-        val seed = repository.newSeed()
-        val request = ReplyRequest(
-            incoming = input,
-            styles = styles,
-            strength = state.strength,
-            persona = personas.find(state.personaId),
-            extraHint = state.extraHint,
-        )
-        val aiReadyAtStart = state.aiReady
-
+        val plan = generation.prepare(_ui.value) ?: return
         generationJob?.cancel()
         generationJob = viewModelScope.launch {
-            repository.clearAiError()
-            _ui.update {
-                it.copy(
-                    genState = GenState.Loading(0, styles.size),
-                    showResult = true,
-                    message = null,
-                    aiError = null,
-                )
-            }
-
-            val collected = mutableListOf<ReplyRepository.Outcome>()
-            val errors = mutableListOf<String>()
-            val lock = Mutex()
-
-            // 每种风格一个 IO 协程并发执行；完成顺序不定，统一进锁内收集
-            styles.map { style ->
-                launch(Dispatchers.IO) {
-                    val result = runCatching {
-                        repository.generateOutcome(request, style, seed, bypassCache)
-                    }
-                    val outcome = result.getOrElse { error ->
-                        // 取消必须透传，否则「换一批」取消上一次请求会变成静默成功
-                        if (error is CancellationException) throw error
-                        ReplyRepository.Outcome(
-                            reply = Reply(
-                                styleId = style.id,
-                                styleName = style.name,
-                                emoji = style.emoji,
-                                text = "这次没生成出来，点「换一批」再试试。",
-                                source = ReplySource.LOCAL,
-                            ),
-                            error = error.message,
-                        )
-                    }
-                    lock.withLock {
-                        collected.add(outcome)
-                        outcome.error?.let { errors.add(it) }
-                        _ui.update {
-                            it.copy(
-                                genState = GenState.Loading(collected.size, styles.size),
-                            )
-                        }
-                    }
-                }
-            }.joinAll()
-
-            // 并发完成顺序不定，按风格顺序重排
-            val replies = styles.mapNotNull { style ->
-                collected.firstOrNull { it.reply.styleId == style.id }?.reply
-            }
-
-            // 计费时机在全部完成之后：全缓存不扣；AI 已配置但一条 AI 结果都没有也不扣
-            val hasAiReply = replies.any { it.source == ReplySource.AI }
-            val allFromCache = collected.isNotEmpty() && collected.all { it.fromCache }
-            val aiFailed = aiReadyAtStart && !hasAiReply
-            if (!allFromCache && !aiFailed) {
-                settings.consumeQuota()
-            }
-
-            // 无论成功失败最终都落到 Done；单条错误信息通过 aiError 展示（去重）
-            _ui.update {
-                it.copy(
-                    genState = GenState.Done(replies),
-                    aiError = errors.distinct().firstOrNull(),
-                )
-            }
+            generation.run(plan, bypassCache)
         }
     }
 
@@ -284,6 +216,7 @@ class MainViewModel(
         remember(reply)
         viewModelScope.launch {
             try {
+                val cards = cardsProvider()
                 val file = cards.render(
                     _ui.value.incoming.trim(),
                     reply,

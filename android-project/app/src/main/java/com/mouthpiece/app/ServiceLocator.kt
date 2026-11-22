@@ -19,8 +19,12 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * 手写依赖容器（原项目没有 Hilt/Koin）。
  *
  * 忠实还原自 `source/com/mouthpiece/app/ServiceLocator.java`：
- * 全部字段在 [init] 中一次性装配，之后只读；
- * [sharedText] 是外部文本（系统分享 / 选中文本菜单）进入 App 的通道。
+ * 字段在 [init] 中一次性装配，之后只读；[sharedText] 是外部文本
+ * （系统分享 / 选中文本菜单）进入 App 的通道。
+ *
+ * 启动路径优化：[cardRenderer] 改为懒加载。它构造时要建 14 个 Paint 与 2 个 Typeface，
+ * 但只有点「分享」时才会用到，没必要占冷启动时间；[init] 里装配的其余依赖
+ * （三个 Store + 仓储 + 通知渠道）与顺序保持不变。
  *
  * lint 的 `StaticFieldLeak` 会提示 [cardRenderer] 持有 Context：这里持有的始终是
  * [Context.getApplicationContext]，生命周期与进程一致，不存在泄漏，故在类上抑制。
@@ -43,8 +47,14 @@ object ServiceLocator {
     lateinit var repository: ReplyRepository
         private set
 
-    lateinit var cardRenderer: ShareCardRenderer
-        private set
+    /**
+     * 分享卡片渲染器：懒加载，第一次真正被访问时才创建。
+     *
+     * 访问方是 `VmFactory` 传给 `MainViewModel` 的提供者 lambda —— 只有用户点「分享」、
+     * 真正用到渲染器时才求值，因此 `ShareCardRenderer` 的构造（14 个 Paint + 2 个 Typeface）
+     * 完全不在冷启动路径上。注意：必须在 [init] 之后访问（依赖 [appContext]）。
+     */
+    val cardRenderer: ShareCardRenderer by lazy { ShareCardRenderer(appContext) }
 
     /** 外部文本通道：Activity 投递，MainViewModel 消费。 */
     private val sharedTextChannel = Channel<String>(Channel.BUFFERED)
@@ -63,10 +73,9 @@ object ServiceLocator {
             settingsProvider = { settings.settings.value },
             ai = OpenAiCompatGateway { settings.settings.value },
         )
-        cardRenderer = ShareCardRenderer(ctx)
         ready = true
 
-        // 通知渠道随依赖装配一起创建（与原实现一致）
+        // 通知渠道创建很轻（一次系统调用），保留同步，确保推送 Worker 执行时渠道已存在
         PushNotifier.ensureChannel(ctx)
     }
 

@@ -40,7 +40,7 @@ import com.mouthpiece.app.ui.components.PillToggle
 import com.mouthpiece.app.ui.components.SectionLabel
 import com.mouthpiece.app.ui.components.StyleChip
 import com.mouthpiece.app.ui.components.TagPill
-import com.mouthpiece.app.vm.MainUiState
+import com.mouthpiece.app.ui.state.HomeUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,12 +66,13 @@ private val strengthLabels: List<String> =
  * - 说话对象选择（[PersonaSection]）；
  * - 「生成回复」按钮（`state.canGenerate` 为 false 时禁用）。
  *
- * 安全提示等全局消息由 `AppRoot` 用 Snackbar 统一展示，本屏不弹。
- * 布局按反编译结果还原，像素级差异见任务回传说明。
+ * 入参是页面级不可变状态 [HomeUiState]（由 `ui/routes/HomeRoute` 从 MainUiState 收窄），
+ * 与首页无关的全局字段变化不会触发本屏重组；文案、布局与拆分前逐字一致。
+ * 安全提示等全局消息由组合根用 Snackbar 统一展示，本屏不弹。
  */
 @Composable
 fun HomeScreen(
-    state: MainUiState,
+    state: HomeUiState,
     personas: List<Persona>,
     onIncomingChange: (String) -> Unit,
     onSceneChange: (Scene) -> Unit,

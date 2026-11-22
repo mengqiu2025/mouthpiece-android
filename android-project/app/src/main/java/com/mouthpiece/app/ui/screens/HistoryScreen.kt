@@ -168,6 +168,9 @@ private fun HistoryCard(
     onDelete: () -> Unit,
     onReuse: () -> Unit,
 ) {
+    // 时间格式化只在条目（createdAt）变化时执行一次，避免每次重组都新建 Instant/格式化
+    val timeText = remember(item.createdAt) { formatHistoryTime(item.createdAt) }
+
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -180,7 +183,7 @@ private fun HistoryCard(
                 TagPill(text = item.styleName)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = formatHistoryTime(item.createdAt),
+                    text = timeText,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
                 )

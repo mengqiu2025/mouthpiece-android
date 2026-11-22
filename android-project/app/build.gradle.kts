@@ -96,7 +96,7 @@ android {
     }
 
     // 单元测试源码目录（AGP + Kotlin 插件默认不认 src/test/kotlin，需显式声明）。
-    // :app 已有 3 个纯 JVM 单元测试类 / 16 用例（PushTimeTest、DailyTipCatalogTest、MainUiStateTest），
+    // :app 已有 7 个纯 JVM 单元测试类 / 46 用例（生成编排、历史过滤、页面状态映射、推送、主状态等），
     // 运行：./gradlew :app:testDebugUnitTest
     sourceSets["test"].kotlin.srcDir("src/test/kotlin")
 
@@ -108,6 +108,26 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+/**
+ * Compose 编译器性能相关配置。
+ *
+ * 1. 稳定性配置：`:core:model` 里的数据类在跨模块编译时无法被 Compose 推断为稳定类型，
+ *    会被判成 unstable → 相关 Composable 在运行时无法跳过重组（例如 StyleChip / ReplyCard /
+ *    HistoryCard / PersonaCard / SettingsScreen）。
+ *    `compose-stability.conf` 显式声明它们不可变，属于「编译器无法自动推断」时的官方做法。
+ * 2. 分析开关（默认关闭，不影响正常构建）：`./gradlew :app:compileDebugKotlin -PcomposeReports`
+ *    产物为 `app/build/compose_reports/`（skippability 报告）与 `app/build/compose_metrics/`（CSV），
+ *    用于定位「参数不稳定 → 无谓重组」的 Composable。
+ */
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+
+    if (providers.gradleProperty("composeReports").isPresent) {
+        reportsDestination.set(layout.buildDirectory.dir("compose_reports"))
+        metricsDestination.set(layout.buildDirectory.dir("compose_metrics"))
     }
 }
 

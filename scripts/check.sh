@@ -7,7 +7,7 @@
 #
 # 用法（在仓库任意位置执行均可）：
 #   bash scripts/check.sh               # 核心层单测 + app debug 构建
-#   bash scripts/check.sh --app-tests   # 额外跑 :app:testDebugUnitTest（3 个测试类 / 16 用例）
+#   bash scripts/check.sh --app-tests   # 额外跑 :app:testDebugUnitTest（7 个测试类 / 46 用例）
 #   bash scripts/check.sh --lint        # 额外跑 :app:lintDebug（较慢，只建议发布前跑）
 #   bash scripts/check.sh --help        # 查看帮助
 #

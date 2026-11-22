@@ -36,10 +36,13 @@ import com.mouthpiece.app.ui.components.AppHeader
 import com.mouthpiece.app.ui.components.EmptyState
 import com.mouthpiece.app.ui.components.LoadingCard
 import com.mouthpiece.app.ui.components.ReplyCard
-import com.mouthpiece.app.vm.MainUiState
+import com.mouthpiece.app.ui.state.ResultUiState
 
 /**
- * 结果页（不是独立 Tab，由 `MainUiState.showResult` 控制显示）。
+ * 结果页（不是独立 Tab，由组合根按 `showResult` 决定是否进入，进入后隐藏底栏）。
+ *
+ * 入参是页面级不可变状态 [ResultUiState]（由 `ui/routes/ResultRoute` 从 MainUiState 收窄），
+ * 首页输入、设置/配额等无关字段变化不会触发本屏重组；文案、布局与拆分前逐字一致。
  *
  * 忠实还原自 `source/com/mouthpiece/app/ui/screens/ResultScreenKt.java`：
  * - 系统返回键回到编辑页（`BackHandler`）；
@@ -54,7 +57,7 @@ import com.mouthpiece.app.vm.MainUiState
  */
 @Composable
 fun ResultScreen(
-    state: MainUiState,
+    state: ResultUiState,
     onBack: () -> Unit,
     onCopy: (Reply) -> Unit,
     onFavorite: (Reply) -> Unit,

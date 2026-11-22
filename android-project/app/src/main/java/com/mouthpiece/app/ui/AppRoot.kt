@@ -21,11 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mouthpiece.app.ui.screens.HistoryScreen
-import com.mouthpiece.app.ui.screens.HomeScreen
-import com.mouthpiece.app.ui.screens.PersonaScreen
-import com.mouthpiece.app.ui.screens.ResultScreen
-import com.mouthpiece.app.ui.screens.SettingsScreen
+import com.mouthpiece.app.ui.routes.HistoryRoute
+import com.mouthpiece.app.ui.routes.HomeRoute
+import com.mouthpiece.app.ui.routes.PersonaRoute
+import com.mouthpiece.app.ui.routes.ResultRoute
+import com.mouthpiece.app.ui.routes.SettingsRoute
 import com.mouthpiece.app.vm.HistoryViewModel
 import com.mouthpiece.app.vm.MainViewModel
 import com.mouthpiece.app.vm.PersonaViewModel
@@ -34,15 +34,20 @@ import com.mouthpiece.app.vm.VmFactory
 import kotlinx.coroutines.flow.Flow
 
 /**
- * 应用根 Composable。
+ * 应用根 Composable（**纯组合根**）。
  *
- * 忠实还原自 `source/com/mouthpiece/app/ui/AppRootKt.java`：
+ * 职责只有「装配 + 跨屏导航」，不持有任何业务状态：
  * 1. 通过 [VmFactory] 创建 4 个 ViewModel（无 Hilt/Koin）；
- * 2. 7 个状态流用 `collectAsStateWithLifecycle` 收集；
- * 3. 底部 4 Tab + 结果页状态切换（`showResult` 为 true 时隐藏底栏、显示结果页）；
- * 4. 全局 Snackbar：消息来自 `MainUiState.message`，展示后调 `consumeMessage()` 清空；
- * 5. 外部文本（系统分享 / 选中文本）经 [sharedText] 流进入：写入输入框并切到「生成」页；
- * 6. 历史页「复用」条目：把原话填回输入框并切到「生成」页。
+ * 2. 持有 Tab 状态与全局 SnackbarHostState；
+ * 3. 只订阅根真正需要的两个字段：[MainViewModel.showResult] 与 [MainViewModel.message]
+ *    这两个由 ViewModel 内 `map + distinctUntilChanged` 收窄出来的 StateFlow ——
+ *    输入框打字（`incoming`）等其它 MainUiState 字段变化不再引起根重组；
+ * 4. 结果页展示时隐藏底栏；各 Tab / 结果页的具体状态订阅与渲染交给 `ui/routes/`；
+ * 5. 外部文本入口（系统分享 / 选中文本）：写入输入框并切到「生成」页；
+ * 6. 历史页「再次生成同款」的跨屏跳转：把原话填回输入框并切到「生成」页；
+ * 7. 全局 Snackbar：消息来自 `MainUiState.message`，展示后调 `consumeMessage()` 清空。
+ *
+ * 依赖方向：AppRoot（组合根）→ ui/routes → ui/screens + ui/state + vm，禁止反向依赖。
  */
 @Composable
 fun AppRoot(sharedText: Flow<String>) {
@@ -51,19 +56,16 @@ fun AppRoot(sharedText: Flow<String>) {
     val personaViewModel: PersonaViewModel = viewModel(factory = VmFactory.persona)
     val settingsViewModel: SettingsViewModel = viewModel(factory = VmFactory.settings)
 
-    val mainState by mainViewModel.ui.collectAsStateWithLifecycle()
-    val historyItems by historyViewModel.items.collectAsStateWithLifecycle()
-    val query by historyViewModel.query.collectAsStateWithLifecycle()
-    val onlyFavorite by historyViewModel.onlyFavorite.collectAsStateWithLifecycle()
-    val personas by personaViewModel.items.collectAsStateWithLifecycle()
-    val settings by settingsViewModel.state.collectAsStateWithLifecycle()
-    val quota by settingsViewModel.quota.collectAsStateWithLifecycle()
-
     // 原实现用的是 remember（不是 rememberSaveable）：旋转屏不保留 Tab，保持一致
     var tab by remember { mutableStateOf(Tab.GENERATE) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // 外部文本入口：写入输入框 + 切到「生成」页
+    // 根只关心「是否展示结果页」「全局提示」两个字段：ViewModel 已把它们抽成独立
+    // StateFlow（map + distinctUntilChanged），输入框每敲一个字不会触发根重组。
+    val showResult by mainViewModel.showResult.collectAsStateWithLifecycle()
+    val message by mainViewModel.message.collectAsStateWithLifecycle()
+
+    // 外部文本入口：写入输入框 + 切到「生成」页（行为与拆分前一致）
     LaunchedEffect(Unit) {
         sharedText.collect { text ->
             mainViewModel.onSharedText(text)
@@ -71,8 +73,8 @@ fun AppRoot(sharedText: Flow<String>) {
         }
     }
 
-    // 全局提示：展示后清空，避免重复弹出
-    val message = mainState.message
+    // 全局提示：展示后清空，避免重复弹出。LaunchedEffect 以 message 为 key：
+    // 同一条消息只展示一次；新消息到达会取消上一条并展示新消息（与拆分前一致）。
     LaunchedEffect(message) {
         message?.let {
             snackbarHostState.showSnackbar(it)
@@ -85,7 +87,7 @@ fun AppRoot(sharedText: Flow<String>) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             AppBottomBar(
-                visible = !mainState.showResult,
+                visible = !showResult,
                 selected = tab,
                 onSelect = { tab = it },
             )
@@ -97,65 +99,27 @@ fun AppRoot(sharedText: Flow<String>) {
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (mainState.showResult) {
-                ResultScreen(
-                    state = mainState,
-                    onBack = mainViewModel::backToEdit,
-                    onCopy = mainViewModel::copyReply,
-                    onFavorite = mainViewModel::favoriteReply,
-                    onShare = mainViewModel::shareReply,
-                    onRegenerate = mainViewModel::regenerate,
-                )
+            if (showResult) {
+                // 结果页不是 Tab：展示时隐藏底栏，返回键由 ResultScreen 的 BackHandler 处理
+                ResultRoute(mainViewModel = mainViewModel)
             } else {
                 when (tab) {
-                    Tab.GENERATE -> HomeScreen(
-                        state = mainState,
-                        personas = personas,
-                        onIncomingChange = mainViewModel::onIncomingChange,
-                        onSceneChange = mainViewModel::onSceneChange,
-                        onToggleStyle = mainViewModel::toggleStyle,
-                        onStrengthChange = mainViewModel::onStrengthChange,
-                        onExtraHintChange = mainViewModel::onExtraHintChange,
-                        onPersonaChange = mainViewModel::onPersonaChange,
-                        onGenerate = mainViewModel::generate,
+                    Tab.GENERATE -> HomeRoute(
+                        mainViewModel = mainViewModel,
+                        personaViewModel = personaViewModel,
                     )
 
-                    Tab.HISTORY -> HistoryScreen(
-                        items = historyItems,
-                        query = query,
-                        onlyFavorite = onlyFavorite,
-                        onQueryChange = historyViewModel::onQueryChange,
-                        onToggleFavoriteFilter = historyViewModel::toggleOnlyFavorite,
-                        onToggleFavorite = historyViewModel::toggleFavorite,
-                        onDelete = historyViewModel::delete,
-                        onClear = historyViewModel::clear,
+                    Tab.HISTORY -> HistoryRoute(
+                        historyViewModel = historyViewModel,
                         onReuse = { item ->
                             mainViewModel.onIncomingChange(item.incoming)
                             tab = Tab.GENERATE
                         },
                     )
 
-                    Tab.PERSONA -> PersonaScreen(
-                        personas = personas,
-                        onSave = personaViewModel::save,
-                        onDelete = personaViewModel::delete,
-                    )
+                    Tab.PERSONA -> PersonaRoute(personaViewModel = personaViewModel)
 
-                    Tab.SETTINGS -> SettingsScreen(
-                        settings = settings,
-                        quota = quota,
-                        onBaseUrlChange = settingsViewModel::setBaseUrl,
-                        onApiKeyChange = settingsViewModel::setApiKey,
-                        onModelChange = settingsViewModel::setModel,
-                        onWatermarkChange = settingsViewModel::setWatermark,
-                        onIncognitoChange = settingsViewModel::setIncognito,
-                        onProChange = settingsViewModel::setPro,
-                        onNotifyChange = settingsViewModel::setNotifyEnabled,
-                        onNotifyHourChange = settingsViewModel::setNotifyHour,
-                        onPreviewPush = { settingsViewModel.previewPush() },
-                        onClearHistory = settingsViewModel::clearHistory,
-                        onClearEverything = settingsViewModel::clearEverything,
-                    )
+                    Tab.SETTINGS -> SettingsRoute(settingsViewModel = settingsViewModel)
                 }
             }
         }

@@ -37,9 +37,14 @@ object HistoryCodec {
         if (raw.isNullOrBlank()) return null
         return runCatching {
             val array = JSONArray(raw)
-            (0 until array.length())
-                .mapNotNull { index -> runCatching { readOne(array, index) }.getOrNull() }
-                .sortedByDescending { it.createdAt }
+            // 小优化：按长度预分配、原地排序，省掉 mapNotNull 的中间列表和
+            // sortedByDescending 的副本；「单条失败只丢一条」的容错语义不变。
+            val items = ArrayList<HistoryItem>(array.length())
+            for (index in 0 until array.length()) {
+                runCatching { readOne(array, index) }.getOrNull()?.let(items::add)
+            }
+            if (items.size > 1) items.sortByDescending { it.createdAt }
+            items
         }.getOrNull()
     }
 

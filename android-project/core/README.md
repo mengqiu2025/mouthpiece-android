@@ -1,11 +1,11 @@
 # core — 模块化的核心层
 
 > **状态（M0–M3 全部完成后）**：本目录的 `:core:model` / `:core:domain` / `:core:data` 三模块已在仓库内用真实 Gradle 构建与测试通过
-> （`./gradlew :core:model:test :core:domain:test :core:data:test`，89 个用例全绿；debug/release 变体各跑一次，合计 120 次执行）。
-> `:app` 已改为 Kotlin 并依赖 `:core:data`，其 16 个纯 JVM 用例与 Android Lint（0 errors / 3 warnings）也已通过。
+> （`./gradlew :core:model:test :core:domain:test :core:data:test`，123 个用例全绿；debug/release 变体各跑一次，合计 183 次执行）。
+> `:app` 已改为 Kotlin 并依赖 `:core:data`，其 46 个纯 JVM 用例与 Android Lint（0 errors / 3 warnings）也已通过。
 > 下文是重构完成时的记录，模块划分、拆分明细与已修正问题仍然有效。
 
-从**单模块、11 个扁平文件**重构为**三个 Gradle 模块、29 个单职责文件**。
+从**单模块、11 个扁平文件**重构为**三个 Gradle 模块、33 个单职责文件**。
 
 原来 `Models.kt` 一个文件装了 11 个类型、`Stores.kt` 装了 3 个 Store、`AiGateway.kt` 装了 5 个声明、`ReplyRepository.kt` 里内嵌了缓存与缓存键 —— 现在全部按职责拆开。
 
