@@ -1,7 +1,9 @@
 package com.mouthpiece.app.ui.state
 
 import androidx.compose.runtime.Immutable
+import com.mouthpiece.app.domain.intent.IntentLabels
 import com.mouthpiece.app.model.Scene
+import com.mouthpiece.app.model.StylePreset
 import com.mouthpiece.app.vm.MainUiState
 
 /**
@@ -46,6 +48,10 @@ data class HomeUiState(
     val canGenerate: Boolean,
     /** 顶部配额胶囊文案（会员固定「会员 · 无限次」）。 */
     val quotaText: String,
+    /** **2026-11-28 新增**：对方意图的中文展示名；空输入或闲聊（CHAT）时为 null（不展示提示条）。 */
+    val intentLabel: String?,
+    /** **2026-11-28 新增**：按意图推荐的风格（空列表 = 不展示推荐）。 */
+    val recommendedStyles: List<StylePreset>,
 ) {
     companion object {
         /** 从完整 [MainUiState] 收窄为首页状态；纯函数，无副作用。 */
@@ -62,6 +68,13 @@ data class HomeUiState(
             aiError = state.aiError,
             canGenerate = state.canGenerate,
             quotaText = state.quotaText,
+            // 空输入 / 闲聊不展示意图提示：避免用户还没输入就冒出一个「闲聊」标签
+            intentLabel = if (state.incoming.isBlank() || state.intent == com.mouthpiece.app.domain.intent.Intent.CHAT) {
+                null
+            } else {
+                IntentLabels.of(state.intent)
+            },
+            recommendedStyles = state.recommendedStyles,
         )
     }
 }

@@ -69,8 +69,8 @@ class HybridIntentClassifierTest {
     }
 
     @Test
-    fun `默认策略是规则优先加模型补残差`() {
-        assertEquals(HybridIntentClassifier.Strategy.RULES_FIRST_RESIDUAL, HybridIntentClassifier.DEFAULT_STRATEGY)
+    fun `默认策略是模型优先加低置信回退`() {
+        assertEquals(HybridIntentClassifier.Strategy.MODEL_FIRST, HybridIntentClassifier.DEFAULT_STRATEGY)
     }
 
     @Test
@@ -86,19 +86,18 @@ class HybridIntentClassifierTest {
     }
 
     @Test
-    fun `默认混合分类器不改变规则命中的判断`() {
-        // 规则命中即返回：保证迁移前的高频输入行为不变
+    fun `默认策略在常见短句与反讽上给出合理判断`() {
         val hybrid = HybridIntentClassifier()
-        val rules = RuleIntentClassifier()
-        val anchors = listOf(
-            "对不起", "我错了", "你怎么还没给我", "说好的今天给呢",
-            "周末一起吃饭吗", "明天约一下", "在干嘛", "晚安",
-            "帮我看看这个", "可以吗", "这个多少钱", "是这样吗？",
-            "对不起，你怎么又这样",
-        )
-        for (text in anchors) {
-            assertEquals("规则命中输入「$text」的默认混合判断漂移", rules.classify(text), hybrid.classify(text))
-        }
+        // 这些是扩充语料后模型已稳定的高频难例（规则全部落 CHAT）
+        assertEquals(Intent.BLAME, hybrid.classify("呵呵"))
+        assertEquals(Intent.BLAME, hybrid.classify("您可真忙啊"))
+        assertEquals(Intent.REQUEST, hybrid.classify("帮个忙"))
+        assertEquals(Intent.INVITE, hybrid.classify("来不来"))
+        assertEquals(Intent.FLIRT, hybrid.classify("睡了没"))
+        assertEquals(Intent.QUESTION, hybrid.classify("真的假的"))
+        // 规则最稳的显式道歉/邀约不应被模型带偏
+        assertEquals(Intent.APOLOGY, hybrid.classify("对不起"))
+        assertEquals(Intent.INVITE, hybrid.classify("周末一起吃饭吗"))
     }
 
     @Test

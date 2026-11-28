@@ -9,6 +9,7 @@ import com.mouthpiece.app.data.storage.HistoryStore
 import com.mouthpiece.app.data.storage.PersonaStore
 import com.mouthpiece.app.data.storage.SettingsStore
 import com.mouthpiece.app.domain.intent.HybridIntentClassifier
+import com.mouthpiece.app.domain.intent.IntentClassifier
 import com.mouthpiece.app.domain.prompt.LocalTemplateEngine
 import com.mouthpiece.app.push.DailyPushWorker
 import com.mouthpiece.app.push.PushNotifier
@@ -50,6 +51,12 @@ object ServiceLocator {
         private set
 
     /**
+     * 意图分类器（规则 + 内置小模型）：**离线兜底与首页意图提示共用同一实例**，
+     * 避免重复解码 38 KB 权重。首次使用时懒加载。
+     */
+    val intentClassifier: IntentClassifier by lazy { HybridIntentClassifier() }
+
+    /**
      * 分享卡片渲染器：懒加载，第一次真正被访问时才创建。
      *
      * 访问方是 `VmFactory` 传给 `MainViewModel` 的提供者 lambda —— 只有用户点「分享」、
@@ -76,7 +83,7 @@ object ServiceLocator {
             ai = OpenAiCompatGateway { settings.settings.value },
             // 离线兜底的意图判断：关键词规则优先，规则未命中（CHAT）时用内置小模型补判，
             // 让离线话术按「风格 × 意图」选取（详见 :core:domain/intent 与 tools/intent）。
-            local = LocalTemplateEngine(HybridIntentClassifier()),
+            local = LocalTemplateEngine(intentClassifier),
         )
         ready = true
 

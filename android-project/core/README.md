@@ -1,11 +1,11 @@
 # core — 模块化的核心层
 
 > **状态（M0–M3 全部完成后）**：本目录的 `:core:model` / `:core:domain` / `:core:data` 三模块已在仓库内用真实 Gradle 构建与测试通过
-> （`./gradlew :core:model:test :core:domain:test :core:data:test`，160 个用例全绿；domain 跑一次、data 的 debug/release 变体各一次，合计 220 次执行）。
-> `:app` 已改为 Kotlin 并依赖 `:core:data`，其 46 个纯 JVM 用例与 Android Lint（0 errors / 3 warnings）也已通过。
+> （`./gradlew :core:model:test :core:domain:test :core:data:test`，170 个用例全绿；domain 跑一次、data 的 debug/release 变体各一次，合计 230 次执行）。
+> `:app` 已改为 Kotlin 并依赖 `:core:data`，其 49 个纯 JVM 用例与 Android Lint（0 errors / 3 warnings）也已通过。
 > 下文是重构完成时的记录，模块划分、拆分明细与已修正问题仍然有效。
 
-从**单模块、11 个扁平文件**重构为**三个 Gradle 模块、43 个单职责文件**。
+从**单模块、11 个扁平文件**重构为**三个 Gradle 模块、45 个单职责文件**。
 
 原来 `Models.kt` 一个文件装了 11 个类型、`Stores.kt` 装了 3 个 Store、`AiGateway.kt` 装了 5 个声明、`ReplyRepository.kt` 里内嵌了缓存与缓存键 —— 现在全部按职责拆开。
 
@@ -274,7 +274,7 @@ cd android-project
 ```
 
 M3 收尾时另外验证了 app 侧质量门禁：`:app:testDebugUnitTest` 通过（3 个测试类 / 16 用例）、
-`:app:lintDebug` **0 errors / 3 warnings**、`:app:assembleRelease` 成功（R8 后未签名包 1.32 MB）。
+`:app:lintDebug` **0 errors / 3 warnings**、`:app:assembleRelease` 成功（R8 后未签名包 1.34 MB）。
 core 结论未变：三模块单测全绿，详见仓库根 [`../../README.md`](../../README.md) §一。
 
 下面「编译 / 单元测试」两小节是 core 重构完成时用独立 Kotlin 编译器验证的记录，保留作为对照。

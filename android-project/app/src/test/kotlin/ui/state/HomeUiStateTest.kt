@@ -1,5 +1,7 @@
 package com.mouthpiece.app.ui.state
 
+import com.mouthpiece.app.domain.intent.Intent
+import com.mouthpiece.app.domain.style.StyleCatalog
 import com.mouthpiece.app.model.GenState
 import com.mouthpiece.app.model.QuotaState
 import com.mouthpiece.app.model.Reply
@@ -97,5 +99,30 @@ class HomeUiStateTest {
 
         // 硬截断标记由 ViewModel 写入，映射后原样透传
         assertTrue(HomeUiState.from(MainUiState(incoming = "b", inputTruncated = true)).inputTruncated)
+    }
+
+    // -----------------------------------------------------------------------
+    // 2026-11-28 新增：意图提示 + 推荐风格映射
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `空输入或闲聊时不展示意图标签`() {
+        assertEquals(null, HomeUiState.from(MainUiState()).intentLabel)
+        assertEquals(null, HomeUiState.from(MainUiState(incoming = "好的", intent = Intent.CHAT)).intentLabel)
+    }
+
+    @Test
+    fun `非闲聊意图映射为中文标签`() {
+        assertEquals("指责", HomeUiState.from(MainUiState(incoming = "你怎么又这样", intent = Intent.BLAME)).intentLabel)
+        assertEquals("请求", HomeUiState.from(MainUiState(incoming = "帮我改下", intent = Intent.REQUEST)).intentLabel)
+    }
+
+    @Test
+    fun `推荐风格原样透传`() {
+        val styles = listOf(StyleCatalog.byId("high_eq")!!)
+        val home = HomeUiState.from(
+            MainUiState(incoming = "帮我改下", intent = Intent.REQUEST, recommendedStyles = styles),
+        )
+        assertEquals(styles, home.recommendedStyles)
     }
 }

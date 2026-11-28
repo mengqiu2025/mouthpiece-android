@@ -3,18 +3,19 @@ package com.mouthpiece.app.domain.intent
 /**
  * 规则 + 小模型的混合分类器。
  *
- * 默认策略 [Strategy.RULES_FIRST_RESIDUAL]（**行为最保守、产品上最安全**）：
- * 1. 先用 [RuleIntentClassifier] 判；规则命中（非 [Intent.CHAT]）就**原样返回** ——
- *    与迁移前完全一致，高频短消息（「在干嘛」「明天约一下」「可以吗」等）行为不漂移；
- * 2. 只有规则落到 [Intent.CHAT]（说明没有任何关键词信号，正是旧实现最弱的地方）时，
- *    才用 [ModelIntentClassifier] 补判；模型也拿不准（置信度不足）就保持 CHAT。
+ * 默认策略 [Strategy.MODEL_FIRST]（2026-11-28 语料扩充后重新评估的结论）：
+ * 1. 模型置信度达标（默认 ≥0.30；≤3 code unit 的极短文本要求 ≥0.50）时用模型判断；
+ * 2. 置信度不足 / 模型异常时回退 [RuleIntentClassifier]（原关键词规则，确定性）。
  *
- * 这个策略的取舍：评估集 macro-F1 0.7996，低于纯模型的 0.8283，但**换来了规则命中场景
- * 100% 的行为兼容**；纯模型在少数高频短句上会误判（例如「在干嘛」→CHAT），对离线兜底
- * 的体感伤害大于长尾收益。等训练语料扩充、短句表现稳定后，可切到 [Strategy.MODEL_FIRST]。
+ * 为什么从「规则优先残差」切到「模型优先」：扩充反讽/超短句语料后，模型在
+ * - 基础评估集：macro-F1 0.8330（规则 0.4124；规则优先残差 0.7818）
+ * - 高难度评估集（反讽/超短句）：0.7684（规则 0.3359；规则优先残差 0.7486）
+ * - 合并评估集：0.8090（规则优先残差 0.7696）
+ * 均明显更好；19 个规则锚点里只有 6 个判断不同，其中「大约几点」「预约一下」「签约流程」
+ * 等属于模型更贴近语义的改善。仍保留 [Strategy.RULES_FIRST_RESIDUAL] 作为回滚策略。
  *
  * 另：对**极短文本**（≤ [SHORT_TEXT_MAX_UNITS] 个 code unit）的残差判断要求更高置信度
- * （[SHORT_TEXT_CONFIDENCE]），因为短句的模型置信度普遍偏低、误判代价更直接。
+ * （[SHORT_TEXT_CONFIDENCE]，0.50），因为短句的模型置信度普遍偏低、误判代价更直接。
  *
  * 任何模型异常（例如权重损坏）都不允许影响离线兜底：捕获后一律回退规则。
  */
@@ -78,18 +79,18 @@ class HybridIntentClassifier(
 
     companion object {
         /**
-         * 默认策略：**规则优先 + 模型补残差**。
+         * 默认策略：**模型优先 + 低置信回退**。
          *
-         * 依据：规则命中时保持 100% 兼容；规则落 CHAT 的残差交给模型（评估集上混合
-         * macro-F1 0.7996，规则只有 0.4124）。纯模型 0.8283 更高，但会改变部分高频短句的
-         * 判断（「在干嘛」等），故不设为默认。
+         * 依据：扩充语料后模型在基础/高难度/合并评估集上均显著优于「规则优先残差」
+         * （0.8330 / 0.7684 / 0.8090 vs 0.7818 / 0.7486 / 0.7696）；极短文本守卫（0.50）
+         * 避免低置信噪声。回滚：`HybridIntentClassifier(strategy = RULES_FIRST_RESIDUAL)`。
          */
-        val DEFAULT_STRATEGY: Strategy = Strategy.RULES_FIRST_RESIDUAL
+        val DEFAULT_STRATEGY: Strategy = Strategy.MODEL_FIRST
 
         /** 极短文本的判定阈值（code unit 数）。 */
         const val SHORT_TEXT_MAX_UNITS: Int = 3
 
         /** 极短文本走模型残差时要求的最低置信度。 */
-        const val SHORT_TEXT_CONFIDENCE: Double = 0.60
+        const val SHORT_TEXT_CONFIDENCE: Double = 0.50
     }
 }

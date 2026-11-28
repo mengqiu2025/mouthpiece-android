@@ -1,6 +1,7 @@
 package com.mouthpiece.app.vm
 
 import androidx.compose.runtime.Immutable
+import com.mouthpiece.app.domain.intent.Intent
 import com.mouthpiece.app.domain.style.StyleCatalog
 import com.mouthpiece.app.model.GenState
 import com.mouthpiece.app.model.QuotaState
@@ -35,6 +36,14 @@ data class MainUiState(
     val aiError: String? = null,
     val inputTruncated: Boolean = false,
     val favoriteKeys: Set<ReplyKey> = emptySet(),
+    /**
+     * **2026-11-28 新增**：对方这句话的意图（离线分类器判断，用于首页「意图 · 推荐风格」提示）。
+     *
+     * 追加在末尾是为了不破坏原 15 字段契约（默认值/顺序均未变，旧测试与 copy 调用不受影响）。
+     */
+    val intent: Intent = Intent.CHAT,
+    /** **2026-11-28 新增**：按意图推荐的风格（空列表 = 不展示推荐条）。 */
+    val recommendedStyles: List<StylePreset> = emptyList(),
 ) {
     /** 当前场景下已选中的风格。懒加载，与原实现的 `selectedStyles$delegate` 一致。 */
     val selectedStyles: List<StylePreset> by lazy {

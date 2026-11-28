@@ -36,6 +36,7 @@ import com.mouthpiece.app.model.Scene
 import com.mouthpiece.app.model.StylePreset
 import com.mouthpiece.app.ui.components.AiFallbackNotice
 import com.mouthpiece.app.ui.components.AppHeader
+import com.mouthpiece.app.ui.components.IntentSuggestionBar
 import com.mouthpiece.app.ui.components.PillToggle
 import com.mouthpiece.app.ui.components.SectionLabel
 import com.mouthpiece.app.ui.components.StyleChip
@@ -160,6 +161,14 @@ fun HomeScreen(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
             minLines = 4,
             maxLines = 8,
+        )
+
+        // 2026-11-28 新增：对方意图 + 按意图推荐的风格（点击只是"补选"，不自动改用户已选）
+        IntentSuggestionBar(
+            intentLabel = state.intentLabel,
+            styles = state.recommendedStyles,
+            onPickStyle = onToggleStyle,
+            modifier = Modifier.padding(top = 4.dp),
         )
 
         OutlinedTextField(

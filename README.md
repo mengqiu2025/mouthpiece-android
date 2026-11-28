@@ -15,18 +15,18 @@
 | --- | --- | --- |
 | **M0 构建可复现** | Gradle Wrapper（`android-project/gradlew`）、`.gitignore` 修正、`local.properties` 不入库、一键脚本（`scripts/`）、README 构建章节 | ✅ **完成**。`./gradlew :core:model:test :core:domain:test :core:data:test` 通过 |
 | **M1 `:app` 可编译** | 反编译 Java 移出编译路径、干净 Manifest / `res/`、Kotlin 重写应用壳（`Application` / `MainActivity` / `ServiceLocator` / 主题 / VM / 推送 / 通用组件） | ✅ **完成**。`./gradlew :app:assembleDebug` 成功，参考 Java 已不再参与编译 |
-| **M2 功能对齐重写** | `AppRoot` 真实集成 + 5 个屏幕（生成 / 结果 / 历史 / 对象 / 设置）+ 通用组件层 | ✅ **完成**。`./gradlew :app:assembleDebug` 成功，产物 `app-debug.apk` **10.44 MB** |
-| **M3 质量与交付** | app 单测 / Android Lint / GitHub Actions / 文档勘误 / release 签名骨架 | ✅ **完成**。`:app:testDebugUnitTest` 通过（7 个测试类 / 46 用例）、`:app:lintDebug` **0 errors / 3 warnings**、`:app:assembleRelease` 成功（R8 后未签名 **1.32 MB**）；CI、构建脚本、签名骨架、文档勘误均已补齐 |
+| **M2 功能对齐重写** | `AppRoot` 真实集成 + 5 个屏幕（生成 / 结果 / 历史 / 对象 / 设置）+ 通用组件层 | ✅ **完成**。`./gradlew :app:assembleDebug` 成功，产物 `app-debug.apk` **10.58 MB** |
+| **M3 质量与交付** | app 单测 / Android Lint / GitHub Actions / 文档勘误 / release 签名骨架 | ✅ **完成**。`:app:testDebugUnitTest` 通过（7 个测试类 / 49 用例）、`:app:lintDebug` **0 errors / 3 warnings**、`:app:assembleRelease` 成功（R8 后未签名 **1.34 MB**）；CI、构建脚本、签名骨架、文档勘误均已补齐 |
 
 ### 最终验收结果（实测）
 
 | 验收项 | 命令 | 结果 |
 | --- | --- | --- |
-| core 单测 | `./gradlew :core:model:test :core:domain:test :core:data:test` | 通过：`:core:domain` 100 用例 + `:core:data` 60 用例（debug / release 两个变体各跑一次，合计 220 次执行） |
-| app 单测 | `./gradlew :app:testDebugUnitTest` | 通过：7 个测试类 / 46 用例（`GenerationCoordinatorTest` 13、`HistoryFilterTest` 8、`HomeUiStateTest` 5、`ResultUiStateTest` 4、`PushTimeTest` 5、`DailyTipCatalogTest` 5、`MainUiStateTest` 6） |
+| core 单测 | `./gradlew :core:model:test :core:domain:test :core:data:test` | 通过：`:core:domain` 110 用例 + `:core:data` 60 用例（debug / release 两个变体各跑一次，合计 230 次执行） |
+| app 单测 | `./gradlew :app:testDebugUnitTest` | 通过：7 个测试类 / 49 用例（`GenerationCoordinatorTest` 13、`HistoryFilterTest` 8、`HomeUiStateTest` 8、`ResultUiStateTest` 4、`PushTimeTest` 5、`DailyTipCatalogTest` 5、`MainUiStateTest` 6） |
 | Android Lint | `./gradlew :app:lintDebug` | **0 errors / 3 warnings**（`app_slogan` 未使用、2 个 adaptive icon 缺 monochrome —— 均有意保留以与原 APK 一致） |
-| debug 构建 | `./gradlew :app:assembleDebug` | `app-debug.apk` **10.44 MB**，SHA256 `62C0DBEE8F01F852E779B67CA2B56EF465FD59BB843E27F0F51101F01149398D` |
-| release 构建 | `./gradlew :app:assembleRelease` | R8 混淆后 `app-release-unsigned.apk` **1.32 MB**（无 `keystore.properties`，未签名），SHA256 `553FF0AA5791E9A4F446B2A59D66A7EC400F53A8D6E60766DBE43B6EA0277A18` |
+| debug 构建 | `./gradlew :app:assembleDebug` | `app-debug.apk` **10.58 MB**，SHA256 `67DA4733EB95A0C132DE721DF815D9C54BA018B779DFD5BB71F55C0F33413915` |
+| release 构建 | `./gradlew :app:assembleRelease` | R8 混淆后 `app-release-unsigned.apk` **1.34 MB**（无 `keystore.properties`，未签名），SHA256 `B70082E76C790D020B10BB6CFAF47D44D1E0BC61033155B7220BDCDC18032189` |
 | 包信息校验 | `aapt2 dump badging` | debug / release 均：包名 `com.mouthpiece.app`、versionCode 5、versionName 0.1.4、minSdk 26、targetSdk 36、label 嘴替、launchable `MainActivity` |
 | 模拟器冒烟（2026-11-22） | Android 16（API 36）x86_64 模拟器 | 28 个用例全部通过（含 mock AI 成功/失败/缓存/400 重试/安全拦截、推送权限与通知、分享卡片水印、持久化、清空、深色模式），**无崩溃 / 无 ANR**；报告见本地 `deliverables/emulator-smoke/模拟器冒烟测试报告.md`（不入库） |
 
@@ -48,10 +48,11 @@
 > 完整设计、模型规格、评估数据与复现步骤见 [`docs/08-离线意图分类与意图话术.md`](docs/08-离线意图分类与意图话术.md)；训练/导出工具在 [`tools/intent/`](tools/intent/README.md)。
 
 - **做什么**：离线兜底（未配置 API Key / AI 调用失败）不再只从「每种风格的 3 条通用话术」里挑，而是先判断对方这句话的**意图**（7 类：请求/邀约/疑问/指责/道歉/暧昧/闲聊），再按「风格 × 意图」选更贴题的话术（12 风格 × 6 意图 × 2 条）。
-- **怎么判断**：关键词规则（原实现，确定性）+ **内置小模型**（字符 n-gram 哈希 + int8 量化线性分类器）。默认**规则优先**：规则命中即与原实现一致，规则落 `CHAT` 时才用模型补判（≤3 字残差要求置信度 ≥0.60），模型异常也回退规则。权重 28 KB 内嵌 dex（base64 38 KB），**无新依赖、无 IO、不占冷启动**，纯 JVM 可测。
-- **效果（评估集 175 条人工标注）**：规则基线 macro-F1 **0.412** → 纯模型 **0.828** → 默认混合 **0.793**；量化后与 float 模型预测一致率 100%。域内单测新增 **6 个测试类 / 37 用例**（含 CI 门禁：模型 macro-F1 ≥0.75 且比规则高 ≥0.03、默认策略在规则命中锚点上不漂移），`:core:domain` 共 **100 用例**全绿。
-- **行为边界**：`CHAT`（闲聊/陈述）与未收录组合**仍用原通用话术（逐字未改）**；意图话术是独立新增层，可一键回退规则/原话术。
-- **包体**：release APK **1.31 → 1.32 MB（+16 KB，+1.2%）**；模拟器实测（REQUEST / 模型修正规则误判的 QUESTION / CHAT 回退）三条用例通过，配额与历史落盘无回归。
+- **怎么判断**：关键词规则（原实现，确定性）+ **内置小模型**（字符 n-gram 哈希 + int8 量化线性分类器）。默认**模型优先**（置信度 <0.30，或 ≤3 字极短文本 <0.50 时回退规则），模型异常也回退规则。权重 28 KB 内嵌 dex（base64 38 KB），**无新依赖、无 IO、不占冷启动**，纯 JVM 可测。
+- **数据与效果（V2，2026-11-28）**：训练语料 **1190 条**（840 基础 + 350 反讽/超短句扩充），评估 **280 条**（175 基础 + 105 高难度）。合并评估集 macro-F1：规则 **0.387** → 模型 **0.802**（默认混合 **0.806**）；**高难度反讽/短句集 0.758**（规则 0.336）。CI 门禁：合并集模型 ≥0.78 且比规则高 ≥0.03、高难度集 ≥0.60、默认策略难例语义正确；规则 17 个锚点行为不变（规则本身未改）。
+- **上层功能（V2）**：生成页输入后显示「意图 · 指责」等标签，并按意图推荐最多 2 个风格（如指责→绵里藏针、请求→温柔拒绝），点击即加入横向对比；闲聊不打扰、推荐受场景过滤。代码见 `StyleRecommender` / `IntentSuggestionBar`。
+- **行为边界**：`CHAT`（闲聊/陈述）与未收录组合**仍用原通用话术（逐字未改）**；意图话术是独立新增层，可一键回退「规则策略 / 原话术 / UI 提示」。
+- **包体与实测**：release APK **1.32 → 1.34 MB（+20 KB）**；模拟器实测（BLAME/REQUEST 标签与推荐、点击应用、反讽识别、CHAT 不打扰、计费与历史落盘、无崩溃）通过。详见 [docs/08](docs/08-离线意图分类与意图话术.md)。
 
 已实测的冻结基线（**不要改**）：包名 `com.mouthpiece.app`、`versionCode 5` / `versionName 0.1.4`、minSdk 26 / targetSdk 36 / compileSdk 36、AGP 8.12.0 / Gradle 8.14.3 / Kotlin 2.1.20 / JDK 17，均与原发布包一致。
 
@@ -71,7 +72,7 @@ export ANDROID_HOME="D:/mouthpiece/.toolchain/android-sdk"
 # 一键检查（= CI 门禁：core 三个模块单测 + :app assembleDebug）
 bash scripts/check.sh
 
-# 质量门禁（M3：app 单测 46 用例 + Android Lint）
+# 质量门禁（M3：app 单测 49 用例 + Android Lint）
 bash scripts/check.sh --app-tests --lint
 
 # 一键构建 debug APK
@@ -89,7 +90,7 @@ cd android-project
 # debug 构建
 ./gradlew --console=plain :app:assembleDebug
 
-# app 单测（7 个测试类 / 46 用例）
+# app 单测（7 个测试类 / 49 用例）
 ./gradlew --console=plain :app:testDebugUnitTest
 
 # Android Lint（0 errors / 3 warnings）
@@ -133,10 +134,10 @@ cd android-project
 
 | 内容 | 路径 |
 | --- | --- |
-| debug APK | `android-project/app/build/outputs/apk/debug/app-debug.apk`（**10.44 MB**，SHA256 见 §一） |
-| release APK | `android-project/app/build/outputs/apk/release/`（当前未配置签名 → `app-release-unsigned.apk` **1.32 MB**；配置签名后为 `app-release.apk`） |
+| debug APK | `android-project/app/build/outputs/apk/debug/app-debug.apk`（**10.58 MB**，SHA256 见 §一） |
+| release APK | `android-project/app/build/outputs/apk/release/`（当前未配置签名 → `app-release-unsigned.apk` **1.34 MB**；配置签名后为 `app-release.apk`） |
 | core 单测报告 | `android-project/core/*/build/reports/tests/` |
-| app 单测报告 | `android-project/app/build/reports/tests/testDebugUnitTest/`（7 个测试类 / 46 用例） |
+| app 单测报告 | `android-project/app/build/reports/tests/testDebugUnitTest/`（7 个测试类 / 49 用例） |
 | Lint 报告（0 errors / 3 warnings） | `android-project/app/build/reports/lint-results-debug.html`（另有 `.txt` / `.xml`） |
 
 ### 2.4 release 签名
@@ -179,7 +180,7 @@ cd android-project
 │   ├── gradle.properties
 │   ├── gradle/libs.versions.toml ← 版本号全部为实测值
 │   │
-│   ├── core/                     ★ 已用 Kotlin 重写，模块化（43 文件 / ~2600 行）
+│   ├── core/                     ★ 已用 Kotlin 重写，模块化（45 文件 / ~2600 行）
 │   │   ├── README.md             模块划分 + 文件对照表 + 已修正问题 + 用法
 │   │   ├── model/                :core:model   纯 Kotlin 数据模型（零 Android 依赖）
 │   │   ├── domain/               :core:domain  纯 Kotlin 业务规则（零 Android 依赖）
@@ -192,7 +193,7 @@ cd android-project
 │           ├── main/java/com/mouthpiece/app/   ← Kotlin 源码（入口 / vm（含 generation）/ push / ui（routes + state + screens））
 │           ├── main/res/                       ← 已精简为业务必需的资源
 │           ├── reference/java/                 ← ⚠️ 反编译 Java（76 个文件，不参与编译，检索用）
-│           └── test/kotlin/                    ← 7 个纯 JVM 测试类 / 46 用例
+│           └── test/kotlin/                    ← 7 个纯 JVM 测试类 / 49 用例
 │
 ├── scripts/                      ← 本地一键构建 / 检查（build.sh、check.sh）
 ├── tools/intent/                 ← 离线意图模型训练/导出（Python 开发期工具，不参与 APK 构建）
@@ -252,12 +253,12 @@ cd android-project
 
 ### 5.1 已完成：核心层（模块化为 model / domain / data 三层）
 
-`android-project/core/` 是**用 Kotlin 重写并模块化好的核心层**，43 个单职责文件、约 2600 行主源码，已在本机真实 Gradle 构建与测试中验证：
+`android-project/core/` 是**用 Kotlin 重写并模块化好的核心层**，45 个单职责文件、约 2600 行主源码，已在本机真实 Gradle 构建与测试中验证：
 
 ```
 测试：./gradlew :core:model:test :core:domain:test :core:data:test
-      →  :core:domain 100 tests + :core:data 60 tests  = 160 tests 全绿
-      （domain 跑一次 + data 的 debug/release 变体各一次，合计 220 次执行）
+      →  :core:domain 110 tests + :core:data 60 tests  = 170 tests 全绿
+      （domain 跑一次 + data 的 debug/release 变体各一次，合计 230 次执行）
 ```
 
 包括 12 种风格目录、提示词组装、三层安全过滤、离线模板引擎、AI 网关（含重试策略）、生成编排与 LRU 缓存、三个持久化 Store、分享卡片渲染。
@@ -269,7 +270,7 @@ cd android-project
 - 反编译参考 Java 已移到 `android-project/app/src/reference/java/`（76 个文件，**不参与编译**），只作检索/解引用；仓库根 `source/`（104 个文件）仍是**唯一行为参考**。
 - 已重写：`AppInfo`、`ServiceLocator`、`MouthpieceApp`、`MainActivity`、`ui/theme/*`、`ui/Tab`、`ui/AppRoot`、`ui/components/*`、`ui/screens/*`（5 个屏幕）、`vm/*`、`push/*`。
 - Manifest 与 `res/` 已按「业务必需」清理，不再直接使用 APK dump 的整包合并清单/资源。
-- `./gradlew :app:assembleDebug` 成功，最终 `app-debug.apk` **10.44 MB**；包名/版本/SDK 经 `aapt2` 验证与原包一致。
+- `./gradlew :app:assembleDebug` 成功，最终 `app-debug.apk` **10.58 MB**；包名/版本/SDK 经 `aapt2` 验证与原包一致。
 
 ### 5.3 已完成：5 个屏幕 + AppRoot 集成（M2）
 
@@ -285,7 +286,7 @@ cd android-project
 
 ### 5.4 已完成：测试 / Lint / Release（M3）
 
-- **app 单测**：7 个测试类 / 46 用例，全部通过（生成编排 13、历史过滤 8、页面状态映射 9、`PushTimeTest` 5、`DailyTipCatalogTest` 5、`MainUiStateTest` 6），均为纯 JVM 测试、不需要设备。
+- **app 单测**：7 个测试类 / 49 用例，全部通过（生成编排 13、历史过滤 8、页面状态映射 12、`PushTimeTest` 5、`DailyTipCatalogTest` 5、`MainUiStateTest` 6），均为纯 JVM 测试、不需要设备。
 - **Android Lint**：`:app:lintDebug` **0 errors / 3 warnings**。3 个 warning（`app_slogan` 未使用、2 个 adaptive icon 缺 monochrome）是有意保留以与原 APK 资源一致。
 - **release 构建**：`:app:assembleRelease` 成功，R8 混淆后 `app-release-unsigned.apk` **1.32 MB**。当前未提供 `keystore.properties`，所以是未签名包；签名配置见 [`keystore.properties.example`](keystore.properties.example) 与 [`scripts/README.md`](scripts/README.md) §四。
 - **CI**：[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 门禁跑 core 单测 + `:app:assembleDebug`，并上传 debug APK artifact。

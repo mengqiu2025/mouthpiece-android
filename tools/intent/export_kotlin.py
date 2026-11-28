@@ -16,7 +16,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(HERE, "model.json")
-EVAL_PATH = os.path.join(HERE, "labels-eval.tsv")
+EVAL_PATHS = [os.path.join(HERE, n) for n in ("labels-eval.tsv", "labels-eval-hard.tsv")]
 OUT_PATH = os.path.normpath(os.path.join(
     HERE, "..", "..",
     "android-project", "core", "domain", "src", "main", "kotlin",
@@ -123,32 +123,40 @@ def main():
 
     report_lines = [f"buckets={buckets}  classes={classes}", f"weight_scale={scale!r}",
                     f"int8_size={len(q)} bytes  base64_size={len(base64.b64encode(bytes((x & 0xFF) for x in q)))} bytes"]
-    if os.path.exists(EVAL_PATH):
-        rows = []
-        with open(EVAL_PATH, encoding="utf-8") as f:
+    rows = []
+    for path in EVAL_PATHS:
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as f:
             for line in f:
                 line = line.rstrip("\n")
                 if not line:
                     continue
                 text, label = line.split("\t")
-                rows.append((text.strip(), label.strip()))
-        agree = 0
-        correct = 0
-        for text, label in rows:
-            fq, _ = predict_quantized(text)
-            ff = predict_float(text)
-            if fq == ff:
-                agree += 1
-            if fq == label:
-                correct += 1
-        report_lines.append(f"eval n={len(rows)}  quantized-vs-float 一致率={agree/len(rows):.4f}  "
-                            f"quantized accuracy={correct/len(rows):.4f}")
-        # 逐类召回（量化后）
-        for c in CLASSES:
-            tp = sum(1 for t, l in rows if l == c and predict_quantized(t)[0] == c)
-            total = sum(1 for t, l in rows if l == c)
-            if total:
-                report_lines.append(f"  {c:<9} recall={tp/total:.3f} ({tp}/{total})")
+                rows.append((text.strip(), label.strip(), os.path.basename(path)))
+    agree = 0
+    correct = 0
+    per_file = {}
+    for text, label, source in rows:
+        fq, _ = predict_quantized(text)
+        ff = predict_float(text)
+        if fq == ff:
+            agree += 1
+        if fq == label:
+            correct += 1
+        bucket = per_file.setdefault(source, [0, 0])
+        bucket[1] += 1
+        if fq == label:
+            bucket[0] += 1
+    report_lines.append(f"eval n={len(rows)}  quantized-vs-float 一致率={agree/len(rows):.4f}  "
+                        f"quantized accuracy={correct/len(rows):.4f}")
+    for source, (hit, total) in sorted(per_file.items()):
+        report_lines.append(f"  {source:<24} accuracy={hit/total:.4f}（{hit}/{total}）")
+    for c in CLASSES:
+        tp = sum(1 for t, l, _ in rows if l == c and predict_quantized(t)[0] == c)
+        total = sum(1 for t, l, _ in rows if l == c)
+        if total:
+            report_lines.append(f"  {c:<9} recall={tp/total:.3f} ({tp}/{total})")
     golden = []
     for text in GOLDEN_HASH_SENTENCES:
         golden.append((text, features(text, buckets)))

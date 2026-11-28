@@ -22,6 +22,7 @@ object VmFactory {
                 personas = ServiceLocator.personas,
                 history = ServiceLocator.history,
                 cardsProvider = { ServiceLocator.cardRenderer },
+                intentClassifier = ServiceLocator.intentClassifier,
                 appContext = ServiceLocator.context(),
             )
         }

@@ -27,8 +27,8 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TRAIN_PATH = os.path.join(HERE, "labels.tsv")
-EVAL_PATH = os.path.join(HERE, "labels-eval.tsv")
+TRAIN_PATHS = [os.path.join(HERE, n) for n in ("labels.tsv", "labels-extra.tsv")]
+EVAL_PATHS = [os.path.join(HERE, n) for n in ("labels-eval.tsv", "labels-eval-hard.tsv")]
 MODEL_PATH = os.path.join(HERE, "model.json")
 
 # 顺序必须与 Kotlin 的 Intent 枚举 ordinal 一致（REQUEST=0 … CHAT=6）。
@@ -259,6 +259,38 @@ def load(path):
 # 主流程
 # ---------------------------------------------------------------------------
 
+def load_many(paths):
+    """按给定顺序读取多个语料文件；返回 (全部行, {文件名: 行数})。"""
+    rows, counts = [], {}
+    for path in paths:
+        if not os.path.exists(path):
+            continue
+        part = load(path)
+        rows += part
+        counts[os.path.basename(path)] = len(part)
+    return rows, counts
+
+
+# 与 Kotlin HybridIntentClassifier 默认策略保持一致的镜像实现
+SHORT_TEXT_MAX_UNITS = 3
+SHORT_TEXT_CONFIDENCE = 0.50
+
+
+def hybrid_classify(text, model):
+    rule = rule_classify(text)
+    if rule != "CHAT":
+        return rule
+    intent, confidence = model.predict(text)
+    floor = SHORT_TEXT_CONFIDENCE if len(normalize(text)) <= SHORT_TEXT_MAX_UNITS else 0.30
+    return intent if confidence >= floor else "CHAT"
+
+
+def model_first_classify(text, model):
+    intent, confidence = model.predict(text)
+    floor = SHORT_TEXT_CONFIDENCE if len(normalize(text)) <= SHORT_TEXT_MAX_UNITS else 0.30
+    return intent if confidence >= floor else rule_classify(text)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--buckets", type=int, default=DEFAULT_BUCKETS)
@@ -268,9 +300,13 @@ def main():
     ap.add_argument("--search", action="store_true", help="桶数网格搜索")
     args = ap.parse_args()
 
-    train_rows = load(TRAIN_PATH)
-    eval_rows = load(EVAL_PATH) if os.path.exists(EVAL_PATH) else []
-    print(f"训练集 {len(train_rows)} 条；评估集 {len(eval_rows)} 条")
+    train_rows, train_counts = load_many(TRAIN_PATHS)
+    eval_rows, eval_counts = load_many(EVAL_PATHS)
+    eval_base_path = os.path.join(HERE, "labels-eval.tsv")
+    eval_hard_path = os.path.join(HERE, "labels-eval-hard.tsv")
+    eval_base_rows = load(eval_base_path) if os.path.exists(eval_base_path) else []
+    eval_hard_rows = load(eval_hard_path) if os.path.exists(eval_hard_path) else []
+    print(f"训练集 {len(train_rows)} 条（{train_counts}）；评估集 {len(eval_rows)} 条（{eval_counts}）")
     for c in CLASSES:
         print(f"  {c}: train={sum(1 for _, l in train_rows if l == c)}"
               f" eval={sum(1 for _, l in eval_rows if l == c)}")
@@ -323,38 +359,34 @@ def main():
     model = SoftmaxRegression(buckets)
     model.train(train_rows, epochs=args.epochs, lr=args.lr, l2=args.l2)
 
-    if eval_rows:
-        gold = [l for _, l in eval_rows]
-        model_pred = [model.predict(t)[0] for t, _ in eval_rows]
-        hybrid_pred = [rule_classify(t) if rule_classify(t) != "CHAT" else model.predict(t)[0]
-                       for t, _ in eval_rows]
-        model_report = print_report("模型 @评估集", gold, model_pred)
-        hybrid_report = print_report("混合（规则优先，CHAT 残差交给模型）@评估集", gold, hybrid_pred)
-        print("\n== 汇总 @评估集 ==")
-        for name, (acc, f1) in (("规则", rule_eval_report), ("模型", model_report), ("混合(规则优先)", hybrid_report)):
-            print(f"  {name:<4} accuracy={acc:.4f} macro-F1={f1:.4f}")
-        baseline = rule_eval_report[1]
-        print(f"  模型相对规则：Δmacro-F1={model_report[1] - baseline:+.4f}；"
-              f"混合(规则优先)相对规则：Δmacro-F1={hybrid_report[1] - baseline:+.4f}")
+    def report_set(title, rows):
+        if not rows:
+            return None
+        gold = [l for _, l in rows]
+        rule_pred = [rule_classify(t) for t, _ in rows]
+        model_pred = [model.predict(t)[0] for t, _ in rows]
+        hybrid_pred = [hybrid_classify(t, model) for t, _ in rows]
+        mf_pred = [model_first_classify(t, model) for t, _ in rows]
+        rule_r = print_report(f"规则基线 @{title}", gold, rule_pred)
+        model_r = print_report(f"模型 @{title}", gold, model_pred)
+        hybrid_r = print_report(f"默认混合（规则优先+残差+短文本守卫）@{title}", gold, hybrid_pred)
+        mf_r = print_report(f"模型优先（可选策略）@{title}", gold, mf_pred)
+        return [rule_r, model_r, hybrid_r, mf_r]
 
+    reports = {}
     if eval_rows:
-        # MODEL_FIRST 混合：模型置信度 ≥ 阈值时用模型，否则回退规则；扫阈值选最佳
-        confidences = [model.predict(t)[1] for t, _ in eval_rows]
-        best_cfg = None
-        print("\n== MODEL_FIRST 混合阈值扫描 @评估集 ==")
-        for threshold in (0.0, 0.2, 0.3, 0.4, 0.5, 0.6):
-            pred = []
-            for i, (text, _) in enumerate(eval_rows):
-                if confidences[i] >= threshold:
-                    pred.append(model.predict(text)[0])
-                else:
-                    pred.append(rule_classify(text))
-            _, _, f1 = macro_f1([l for _, l in eval_rows], pred)
-            acc = sum(1 for p, (_, l) in zip(pred, eval_rows) if p == l) / len(eval_rows)
-            print(f"  threshold={threshold:.1f}  accuracy={acc:.4f}  macro-F1={f1:.4f}")
-            if best_cfg is None or f1 > best_cfg[2]:
-                best_cfg = (threshold, acc, f1)
-        print(f"  → 最佳 threshold={best_cfg[0]:.1f}（macro-F1={best_cfg[2]:.4f}）")
+        if eval_base_rows:
+            reports["base"] = report_set("基础评估集", eval_base_rows)
+        if eval_hard_rows:
+            reports["hard"] = report_set("高难度评估集", eval_hard_rows)
+        reports["all"] = report_set("合并评估集", eval_rows)
+        print("\n== 汇总（accuracy / macro-F1） ==")
+        for set_name, rep in reports.items():
+            if rep is None:
+                continue
+            r, m, h, mf = rep
+            print(f"  [{set_name}] 规则 {r[0]:.4f}/{r[1]:.4f}  模型 {m[0]:.4f}/{m[1]:.4f}  "
+                  f"默认混合 {h[0]:.4f}/{h[1]:.4f}  模型优先 {mf[0]:.4f}/{mf[1]:.4f}")
 
     payload = {
         "version": "v1",
@@ -373,9 +405,12 @@ def main():
         "weights": model.w,
         "bias": model.b,
         "cv_macro_f1": sum(cv_scores) / 5,
+        "data_counts": {"train": len(train_rows), "eval": len(eval_rows)},
         "hybrid_suggestion": {
-            "strategy": "MODEL_FIRST_IF_CONFIDENT",
-            "threshold": max(0.30, best_cfg[0]) if eval_rows else 0.30,
+            "strategy": "RULES_FIRST_RESIDUAL",
+            "threshold": 0.30,
+            "short_text_confidence": SHORT_TEXT_CONFIDENCE,
+            "short_text_max_units": SHORT_TEXT_MAX_UNITS,
         },
     }
     with open(MODEL_PATH, "w", encoding="utf-8") as f:

@@ -3,7 +3,7 @@ package com.mouthpiece.app.vm
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
+import android.content.Intent as AndroidIntent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mouthpiece.app.data.repository.ReplyRepository
@@ -11,6 +11,9 @@ import com.mouthpiece.app.data.share.ShareCardRenderer
 import com.mouthpiece.app.data.storage.HistoryStore
 import com.mouthpiece.app.data.storage.PersonaStore
 import com.mouthpiece.app.data.storage.SettingsStore
+import com.mouthpiece.app.domain.intent.Intent
+import com.mouthpiece.app.domain.intent.IntentClassifier
+import com.mouthpiece.app.domain.recommend.StyleRecommender
 import com.mouthpiece.app.domain.safety.SafetyFilter
 import com.mouthpiece.app.model.Reply
 import com.mouthpiece.app.model.ReplyKey
@@ -36,7 +39,9 @@ import java.util.concurrent.CancellationException
  * 拆分后只保留三类职责：
  * 1. **状态持有**：[ui] 的读写，以及设置 / 配额 / 人设 / 收藏键的订阅；
  * 2. **Android 副作用**：剪贴板、分享卡片渲染与分享 Intent、历史沉淀；
- * 3. **输入与选择项事件**：把 UI 回调转成状态更新（输入截断、强度夹取、风格上限等规则）。
+ * 3. **输入与选择项事件**：把 UI 回调转成状态更新（输入截断、强度夹取、风格上限等规则）；
+ * 4. **意图提示（2026-11-28 新增）**：输入/场景/已选风格变化时，用 [IntentClassifier] 判断对方意图，
+ *    并通过 [StyleRecommender] 算出推荐风格写入 [MainUiState.intent] / [MainUiState.recommendedStyles]。
  *
  * 生成流程（前置校验 → 并发生成 → 计费 → Done）在 [GenerationLauncher]；
  * 并发编排与计费判定分别在 `vm/generation/GenerationCoordinator` 与 `:core:domain`
@@ -50,6 +55,8 @@ class MainViewModel(
     private val history: HistoryStore,
     /** 分享卡片渲染器提供者：懒加载，第一次分享时才真正构造（14 个 Paint + 2 个 Typeface，不占冷启动）。 */
     private val cardsProvider: () -> ShareCardRenderer,
+    /** 意图分类器（规则 + 内置小模型）；与离线兜底共用同一实例，避免重复加载权重。 */
+    private val intentClassifier: IntentClassifier,
     private val appContext: Context,
 ) : ViewModel() {
 
@@ -118,26 +125,30 @@ class MainViewModel(
     }
 
     fun onIncomingChange(value: String) {
-        _ui.update {
-            it.copy(
-                incoming = value.take(SafetyFilter.HARD_INPUT_LIMIT),
-                inputTruncated = value.length > SafetyFilter.HARD_INPUT_LIMIT,
+        _ui.update { state ->
+            refreshIntentSuggestions(
+                state.copy(
+                    incoming = value.take(SafetyFilter.HARD_INPUT_LIMIT),
+                    inputTruncated = value.length > SafetyFilter.HARD_INPUT_LIMIT,
+                ),
             )
         }
     }
 
     fun onSharedText(text: String) {
         val trimmed = text.trim()
-        _ui.update {
-            it.copy(
-                incoming = trimmed.take(SafetyFilter.HARD_INPUT_LIMIT),
-                inputTruncated = trimmed.length > SafetyFilter.HARD_INPUT_LIMIT,
+        _ui.update { state ->
+            refreshIntentSuggestions(
+                state.copy(
+                    incoming = trimmed.take(SafetyFilter.HARD_INPUT_LIMIT),
+                    inputTruncated = trimmed.length > SafetyFilter.HARD_INPUT_LIMIT,
+                ),
             )
         }
     }
 
     fun onSceneChange(scene: Scene) {
-        _ui.update { it.copy(scene = scene) }
+        _ui.update { refreshIntentSuggestions(it.copy(scene = scene)) }
     }
 
     fun onStrengthChange(value: Int) {
@@ -156,11 +167,11 @@ class MainViewModel(
     fun toggleStyle(id: String) {
         val selectedStyleIds = _ui.value.selectedStyleIds
         if (selectedStyleIds.contains(id)) {
-            _ui.update { it.copy(selectedStyleIds = selectedStyleIds - id) }
+            _ui.update { refreshIntentSuggestions(it.copy(selectedStyleIds = selectedStyleIds - id)) }
             return
         }
         if (selectedStyleIds.size < 5) {
-            _ui.update { it.copy(selectedStyleIds = selectedStyleIds + id) }
+            _ui.update { refreshIntentSuggestions(it.copy(selectedStyleIds = selectedStyleIds + id)) }
             return
         }
         _ui.update { it.copy(message = "一次最多横向对比 5 种风格，先去掉一个吧") }
@@ -222,8 +233,8 @@ class MainViewModel(
                     reply,
                     settings.settings.value.watermark,
                 )
-                val chooser = Intent.createChooser(cards.shareIntent(file), "分享回复卡片")
-                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val chooser = AndroidIntent.createChooser(cards.shareIntent(file), "分享回复卡片")
+                chooser.addFlags(AndroidIntent.FLAG_ACTIVITY_NEW_TASK)
                 appContext.startActivity(chooser)
             } catch (error: Throwable) {
                 if (error is CancellationException) throw error
@@ -242,9 +253,27 @@ class MainViewModel(
         _ui.update { it.copy(message = null) }
     }
 
+    /**
+     * 计算「意图 + 推荐风格」，纯状态变换（不触发网络/存储）。
+     *
+     * 性能：分类器推理是微秒级（规则命中时几乎零成本），逐键调用安全；
+     * 空输入/闲聊不展示意图提示，推荐列表为空。
+     */
+    private fun refreshIntentSuggestions(state: MainUiState): MainUiState {
+        if (state.incoming.isBlank()) {
+            return state.copy(intent = Intent.CHAT, recommendedStyles = emptyList())
+        }
+        val intent = intentClassifier.classify(state.incoming)
+        val recommended = if (intent == Intent.CHAT) {
+            emptyList()
+        } else {
+            StyleRecommender.recommend(intent, state.scene, state.selectedStyleIds)
+        }
+        return state.copy(intent = intent, recommendedStyles = recommended)
+    }
+
     /** 复制 / 收藏 / 分享后沉淀历史：无痕跳过；已存在（同一 incoming + reply）不重复落库。 */
-    private fun remember(reply: Reply) {
-        if (settings.settings.value.incognito) return
+    private fun remember(reply: Reply) {        if (settings.settings.value.incognito) return
         val input = _ui.value.incoming.trim()
         if (history.exists(input, reply.text)) return
         history.add(input, reply.text, reply.styleName)
