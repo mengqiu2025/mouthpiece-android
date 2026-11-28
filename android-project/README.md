@@ -189,11 +189,11 @@ cd android-project
 
 | 验收项 | 命令 | 结果 |
 | --- | --- | --- |
-| debug 构建 | `:app:assembleDebug` | 成功，`app-debug.apk` **10.58 MB** |
+| debug 构建 | `:app:assembleDebug` | 成功，`app-debug.apk` **10.41 MB**（v0.1.6 重新构建后大小） |
 | app 单测 | `:app:testDebugUnitTest` | 通过，7 个测试类 / **49 用例** |
 | Android Lint | `:app:lintDebug` | **0 errors / 3 warnings**（均为有意保留） |
-| release 构建 | `:app:assembleRelease` | 成功，R8 后未签名包 **1.34 MB** |
-| 包信息 | `aapt2 dump badging` | 包名/versionCode/versionName/minSdk/targetSdk/label/launchable 与原包一致 |
+| release 构建 | `:app:assembleRelease` | 成功，R8 后 **1.34 MB**（配置 `keystore.properties` 时输出可直接安装的 `app-release.apk`，否则为未签名包） |
+| 包信息 | `aapt2 dump badging` | 包名 / minSdk / targetSdk / label / launchable 与原包一致；versionName / versionCode 按发版需要升到 `0.1.6` / `6` |
 
 ---
 
