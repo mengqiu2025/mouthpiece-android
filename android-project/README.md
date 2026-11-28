@@ -38,7 +38,7 @@ android-project/
 │   │       │   ├── prompt/PromptBuilder.kt          提示词组装
 │   │       │   ├── prompt/LocalTemplateEngine.kt    离线兜底 + 意图识别
 │   │       │   └── safety/SafetyFilter.kt           三层安全过滤
-│   │       └── test/kotlin/com/mouthpiece/app/domain/  5 个测试类 / 63 用例
+│   │       └── test/kotlin/com/mouthpiece/app/domain/  11 个测试类 / 100 用例
 │   │
 │   └── data/                        ★ Android 数据层
 │       ├── build.gradle.kts
@@ -149,7 +149,7 @@ cd android-project
 # 数据层 —— 需要 Android SDK（compileSdk = 36）
 ./gradlew :core:data:assembleDebug
 
-# core 三个模块的单元测试（domain 63 + data 60 = 123 用例；debug/release 变体各跑一次）
+# core 三个模块的单元测试（domain 100 + data 60 = 160 用例；domain 跑一次、data 的 debug/release 变体各一次）
 ./gradlew :core:model:test :core:domain:test :core:data:test
 
 # app 构建（M2 门禁）
@@ -165,7 +165,7 @@ cd android-project
 
 # release 构建（未配置签名时产出未签名包）
 ./gradlew :app:assembleRelease
-# 产物：app/build/outputs/apk/release/app-release-unsigned.apk（R8 后 1.31 MB）
+# 产物：app/build/outputs/apk/release/app-release-unsigned.apk（R8 后 1.32 MB）
 ```
 
 ### 3.4 CI
@@ -192,7 +192,7 @@ cd android-project
 | debug 构建 | `:app:assembleDebug` | 成功，`app-debug.apk` **10.44 MB** |
 | app 单测 | `:app:testDebugUnitTest` | 通过，7 个测试类 / **46 用例** |
 | Android Lint | `:app:lintDebug` | **0 errors / 3 warnings**（均为有意保留） |
-| release 构建 | `:app:assembleRelease` | 成功，R8 后未签名包 **1.31 MB** |
+| release 构建 | `:app:assembleRelease` | 成功，R8 后未签名包 **1.32 MB** |
 | 包信息 | `aapt2 dump badging` | 包名/versionCode/versionName/minSdk/targetSdk/label/launchable 与原包一致 |
 
 ---
@@ -203,13 +203,13 @@ cd android-project
 
 | 层 | 内容 | 状态 |
 | --- | --- | --- |
-| core | `model` / `domain` / `data` 三模块（33 个主源码文件 + 12 个测试类） | ✅ 完成 |
+| core | `model` / `domain` / `data` 三模块（43 个主源码文件 + 18 个测试类） | ✅ 完成 |
 | app 入口与装配 | `AppInfo` / `ServiceLocator` / `MouthpieceApp` / `MainActivity` / `ui/theme` / `ui/Tab` | ✅ 完成 |
 | app VM | `MainUiState` / `MainViewModel` / History / Persona / Settings VM / `VmFactory` | ✅ 完成 |
 | app 推送 | `push/*`（`PushTime` / `DailyTip` / `DailyTipCatalog` / `PushNotifier` / `PushScheduler` / `DailyPushWorker`） | ✅ 完成 |
 | app UI | `ui/AppRoot` 真实集成 + `ui/components`（12 个通用组件）+ `ui/screens`（5 个屏幕） | ✅ 完成 |
-| 测试与质量 | core 123 用例、app 46 用例、Lint 0 errors / 3 warnings | ✅ 通过 |
-| 发布产物 | debug APK 10.44 MB；release 未签名包 1.31 MB | ✅ 通过 |
+| 测试与质量 | core 160 用例、app 46 用例、Lint 0 errors / 3 warnings | ✅ 通过 |
+| 发布产物 | debug APK 10.44 MB；release 未签名包 1.32 MB | ✅ 通过 |
 
 后续修改的硬约束（[`../改进计划.md`](../改进计划.md) §5 并行契约）：不改包名 / 版本 / SDK / 业务规则 / 数据格式 / 中文文案；不新增运行时依赖；屏幕只接收「状态 + 回调」、不持有 ViewModel；改 UI 前先读 [`../docs/05-功能规则清单.md`](../docs/05-功能规则清单.md)（行为规则与验收清单）与 [`../docs/07-源码完整性与已知限制.md`](../docs/07-源码完整性与已知限制.md)。反编译 Java 只作检索参考（`src/reference/java/`），仓库根 `../source/`（104 文件）是唯一行为参考。
 

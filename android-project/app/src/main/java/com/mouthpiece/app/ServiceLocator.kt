@@ -8,6 +8,8 @@ import com.mouthpiece.app.data.share.ShareCardRenderer
 import com.mouthpiece.app.data.storage.HistoryStore
 import com.mouthpiece.app.data.storage.PersonaStore
 import com.mouthpiece.app.data.storage.SettingsStore
+import com.mouthpiece.app.domain.intent.HybridIntentClassifier
+import com.mouthpiece.app.domain.prompt.LocalTemplateEngine
 import com.mouthpiece.app.push.DailyPushWorker
 import com.mouthpiece.app.push.PushNotifier
 import com.mouthpiece.app.push.PushScheduler
@@ -72,6 +74,9 @@ object ServiceLocator {
         repository = ReplyRepository(
             settingsProvider = { settings.settings.value },
             ai = OpenAiCompatGateway { settings.settings.value },
+            // 离线兜底的意图判断：关键词规则优先，规则未命中（CHAT）时用内置小模型补判，
+            // 让离线话术按「风格 × 意图」选取（详见 :core:domain/intent 与 tools/intent）。
+            local = LocalTemplateEngine(HybridIntentClassifier()),
         )
         ready = true
 

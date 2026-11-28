@@ -33,3 +33,8 @@ keystore.properties
 
 # ---- 构建日志 ----
 *.log
+
+# Python 开发工具生成物（tools/intent）
+__pycache__/
+tools/intent/train-log.txt
+tools/intent/model-quantized-report.txt

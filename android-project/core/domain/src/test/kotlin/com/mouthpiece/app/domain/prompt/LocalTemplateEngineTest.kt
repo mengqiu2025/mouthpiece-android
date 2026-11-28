@@ -1,6 +1,7 @@
 package com.mouthpiece.app.domain.prompt
 
-import com.mouthpiece.app.domain.prompt.LocalTemplateEngine.Intent
+import com.mouthpiece.app.domain.intent.Intent
+import com.mouthpiece.app.domain.intent.RuleIntentClassifier
 import com.mouthpiece.app.domain.style.StyleCatalog
 import com.mouthpiece.app.model.Persona
 import com.mouthpiece.app.model.ReplyRequest
@@ -11,50 +12,52 @@ import org.junit.Test
 
 class LocalTemplateEngineTest {
 
+    private val rules = RuleIntentClassifier()
+
     // -----------------------------------------------------------------------
     // 意图识别
     // -----------------------------------------------------------------------
 
     @Test
     fun `识别道歉`() {
-        assertEquals(Intent.APOLOGY, Intent.of("对不起"))
-        assertEquals(Intent.APOLOGY, Intent.of("我错了"))
+        assertEquals(Intent.APOLOGY, rules.classify("对不起"))
+        assertEquals(Intent.APOLOGY, rules.classify("我错了"))
     }
 
     @Test
     fun `识别指责`() {
-        assertEquals(Intent.BLAME, Intent.of("你怎么还没给我"))
-        assertEquals(Intent.BLAME, Intent.of("说好的今天给呢"))
+        assertEquals(Intent.BLAME, rules.classify("你怎么还没给我"))
+        assertEquals(Intent.BLAME, rules.classify("说好的今天给呢"))
     }
 
     @Test
     fun `识别邀约`() {
-        assertEquals(Intent.INVITE, Intent.of("周末一起吃饭吗"))
-        assertEquals(Intent.INVITE, Intent.of("明天约一下"))
+        assertEquals(Intent.INVITE, rules.classify("周末一起吃饭吗"))
+        assertEquals(Intent.INVITE, rules.classify("明天约一下"))
     }
 
     @Test
     fun `识别搭讪`() {
-        assertEquals(Intent.FLIRT, Intent.of("在干嘛"))
-        assertEquals(Intent.FLIRT, Intent.of("晚安"))
+        assertEquals(Intent.FLIRT, rules.classify("在干嘛"))
+        assertEquals(Intent.FLIRT, rules.classify("晚安"))
     }
 
     @Test
     fun `识别请求`() {
-        assertEquals(Intent.REQUEST, Intent.of("帮我看看这个"))
-        assertEquals(Intent.REQUEST, Intent.of("可以吗"))
+        assertEquals(Intent.REQUEST, rules.classify("帮我看看这个"))
+        assertEquals(Intent.REQUEST, rules.classify("可以吗"))
     }
 
     @Test
     fun `识别疑问`() {
-        assertEquals(Intent.QUESTION, Intent.of("这个多少钱"))
-        assertEquals(Intent.QUESTION, Intent.of("是这样吗？"))
+        assertEquals(Intent.QUESTION, rules.classify("这个多少钱"))
+        assertEquals(Intent.QUESTION, rules.classify("是这样吗？"))
     }
 
     @Test
     fun `都不命中时回退到 CHAT`() {
-        assertEquals(Intent.CHAT, Intent.of("好的"))
-        assertEquals(Intent.CHAT, Intent.of("嗯"))
+        assertEquals(Intent.CHAT, rules.classify("好的"))
+        assertEquals(Intent.CHAT, rules.classify("嗯"))
     }
 
     // -----------------------------------------------------------------------
@@ -64,7 +67,7 @@ class LocalTemplateEngineTest {
     @Test
     fun `道歉优先于指责`() {
         // 同时含「对不起」和「你怎么」，APOLOGY 在 rules 里更靠前
-        assertEquals(Intent.APOLOGY, Intent.of("对不起，你怎么又这样"))
+        assertEquals(Intent.APOLOGY, rules.classify("对不起，你怎么又这样"))
     }
 
     // -----------------------------------------------------------------------
@@ -73,24 +76,24 @@ class LocalTemplateEngineTest {
 
     @Test
     fun `预约不会被误判成邀约`() {
-        assertEquals(Intent.CHAT, Intent.of("预约一下"))
+        assertEquals(Intent.CHAT, rules.classify("预约一下"))
     }
 
     @Test
     fun `大约不会被误判成邀约`() {
-        assertEquals(Intent.CHAT, Intent.of("大约几点"))
+        assertEquals(Intent.CHAT, rules.classify("大约几点"))
     }
 
     @Test
     fun `签约类词不会被误判成邀约`() {
-        assertEquals(Intent.CHAT, Intent.of("签约流程"))
-        assertEquals(Intent.CHAT, Intent.of("合同违约"))
+        assertEquals(Intent.CHAT, rules.classify("签约流程"))
+        assertEquals(Intent.CHAT, rules.classify("合同违约"))
     }
 
     @Test
     fun `真的邀约仍然能识别`() {
-        assertEquals(Intent.INVITE, Intent.of("明天约一下"))
-        assertEquals(Intent.INVITE, Intent.of("约饭吗"))
+        assertEquals(Intent.INVITE, rules.classify("明天约一下"))
+        assertEquals(Intent.INVITE, rules.classify("约饭吗"))
     }
 
     // -----------------------------------------------------------------------

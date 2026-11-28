@@ -76,7 +76,7 @@ Windows 上 Git 默认不跟踪文件模式（`core.filemode`），可执行位�
 
 | 内容 | 路径 |
 | --- | --- |
-| debug APK | `android-project/app/build/outputs/apk/debug/app-debug.apk`（当前实测 10.34 MB） |
+| debug APK | `android-project/app/build/outputs/apk/debug/app-debug.apk`（当前实测 10.44 MB） |
 | release APK | `android-project/app/build/outputs/apk/release/`（已签名：`app-release.apk`；未签名：`app-release-unsigned.apk`，当前实测 1.29 MB） |
 | 单元测试报告 | `android-project/core/*/build/reports/tests/` |
 | app 单测报告（`--app-tests`） | `android-project/app/build/reports/tests/testDebugUnitTest/`（3 个测试类 / 16 用例） |
