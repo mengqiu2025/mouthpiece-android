@@ -13,6 +13,8 @@ Android · Kotlin + Jetpack Compose · 单 Activity · 无账号 / 无广告 / �
 
 **当前状态**：v0.1.6（versionCode 6）· Android 8.0+ · 2026-11-28 发版（离线意图分类 V2 + 首页意图提示）
 
+📦 **安装包下载**：[Releases · v0.1.6](https://github.com/mengqiu2025/mouthpiece-android/releases/latest)（release 签名版，约 1.34 MB；原始 v0.1.4 用户需先卸载再装）
+
 | 生成页：意图标签 + 风格推荐 | 结果页：多条回复可直接用 | 历史页：搜索与收藏 |
 | :---: | :---: | :---: |
 | <img src="docs/images/screen-home.jpg" width="250" alt="生成页" /> | <img src="docs/images/screen-result.jpg" width="250" alt="结果页" /> | <img src="docs/images/screen-history.jpg" width="250" alt="历史页" /> |
@@ -97,7 +99,7 @@ bash scripts/build.sh                 # 构建 debug APK
 
 ### 运行
 
-1. 安装 `android-project/app/build/outputs/apk/debug/app-debug.apk` 到设备或模拟器；
+1. 安装 APK：可从 [Releases](https://github.com/mengqiu2025/mouthpiece-android/releases/latest) 下载签名版，或本地构建后安装 `android-project/app/build/outputs/apk/debug/app-debug.apk` / `app-release.apk`；
 2. 不配置也能用（离线模板）；要启用 AI，进入「设置 → AI 服务」，填接口地址（到 `/v1` 为止）、API Key、模型名；
 3. 回到「生成」页粘贴对方的话即可。App **不内置任何 Key**；除非你在设置里配置了 AI 接口，否则输入不会离开设备。
 
