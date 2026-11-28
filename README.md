@@ -1,347 +1,269 @@
-# 嘴替 (mouthpiece) v0.1.4 — Android 客户端源码
+# 嘴替 · Mouthpiece
 
-嘴替 v0.1.4 的完整项目资料 + **已重建完成**的 Android 工程（M0–M3 全部完成：可构建、可测试、可跑 CI）。**本项目是作者本人的个人项目**；v0.1.4 的原始工程已丢失，本仓库内容从该版本的发布包恢复并重新整理，用于后续继续开发。
+> 不知道怎么回消息？粘过来，三秒给你几个版本。
 
-> **本次改进的执行计划与验收标准见 [改进计划.md](改进计划.md)**（M0–M3 里程碑、Agent Teams 分工、冻结项）。
-> **动手写代码前先读 [docs/07-源码完整性与已知限制.md](docs/07-源码完整性与已知限制.md)** —— 它说明了哪些东西可靠、哪些必须重写。
+[![CI](https://github.com/mengqiu2025/mouthpiece-android/actions/workflows/ci.yml/badge.svg)](https://github.com/mengqiu2025/mouthpiece-android/actions/workflows/ci.yml)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.1.20-7F52FF?logo=kotlin&logoColor=white)
+![Compose](https://img.shields.io/badge/Jetpack%20Compose-1.8.0-4285F4?logo=jetpackcompose&logoColor=white)
+![minSdk](https://img.shields.io/badge/minSdk-26-brightgreen)
 
----
+「嘴替」是一个**不内置 Key、不联网也能回话**的 Android 消息回复助手：把对方发来的话粘进来，选场景和风格，App 用你自己的 OpenAI 兼容接口生成几条可以直接发送的回复；没有网络或没配 Key 时，自动退化为本地离线模板，并按**对方的意图**挑更贴题的话术。
 
-## 一、当前状态（M0–M3 全部完成）
+Android · Kotlin + Jetpack Compose · 单 Activity · 无账号 / 无广告 / 无遥测
 
-> 基线：GitHub `mengqiu2025/mouthpiece-android` @ `fcfabb2`。下表按 [`改进计划.md`](改进计划.md) 的里程碑记录，状态为最终实测结果。
+**当前状态**：v0.1.4（versionCode 5）· Android 8.0+ · 2026-11-28 更新（离线意图分类 V2 + 首页意图提示）
 
-| 里程碑 | 内容 | 状态 |
-| --- | --- | --- |
-| **M0 构建可复现** | Gradle Wrapper（`android-project/gradlew`）、`.gitignore` 修正、`local.properties` 不入库、一键脚本（`scripts/`）、README 构建章节 | ✅ **完成**。`./gradlew :core:model:test :core:domain:test :core:data:test` 通过 |
-| **M1 `:app` 可编译** | 反编译 Java 移出编译路径、干净 Manifest / `res/`、Kotlin 重写应用壳（`Application` / `MainActivity` / `ServiceLocator` / 主题 / VM / 推送 / 通用组件） | ✅ **完成**。`./gradlew :app:assembleDebug` 成功，参考 Java 已不再参与编译 |
-| **M2 功能对齐重写** | `AppRoot` 真实集成 + 5 个屏幕（生成 / 结果 / 历史 / 对象 / 设置）+ 通用组件层 | ✅ **完成**。`./gradlew :app:assembleDebug` 成功，产物 `app-debug.apk` **10.58 MB** |
-| **M3 质量与交付** | app 单测 / Android Lint / GitHub Actions / 文档勘误 / release 签名骨架 | ✅ **完成**。`:app:testDebugUnitTest` 通过（7 个测试类 / 49 用例）、`:app:lintDebug` **0 errors / 3 warnings**、`:app:assembleRelease` 成功（R8 后未签名 **1.34 MB**）；CI、构建脚本、签名骨架、文档勘误均已补齐 |
+| 生成页：意图标签 + 风格推荐 | 结果页：多条回复可直接用 | 历史页：搜索与收藏 |
+| :---: | :---: | :---: |
+| <img src="docs/images/screen-home.jpg" width="250" alt="生成页" /> | <img src="docs/images/screen-result.jpg" width="250" alt="结果页" /> | <img src="docs/images/screen-history.jpg" width="250" alt="历史页" /> |
 
-### 最终验收结果（实测）
-
-| 验收项 | 命令 | 结果 |
-| --- | --- | --- |
-| core 单测 | `./gradlew :core:model:test :core:domain:test :core:data:test` | 通过：`:core:domain` 110 用例 + `:core:data` 60 用例（debug / release 两个变体各跑一次，合计 230 次执行） |
-| app 单测 | `./gradlew :app:testDebugUnitTest` | 通过：7 个测试类 / 49 用例（`GenerationCoordinatorTest` 13、`HistoryFilterTest` 8、`HomeUiStateTest` 8、`ResultUiStateTest` 4、`PushTimeTest` 5、`DailyTipCatalogTest` 5、`MainUiStateTest` 6） |
-| Android Lint | `./gradlew :app:lintDebug` | **0 errors / 3 warnings**（`app_slogan` 未使用、2 个 adaptive icon 缺 monochrome —— 均有意保留以与原 APK 一致） |
-| debug 构建 | `./gradlew :app:assembleDebug` | `app-debug.apk` **10.58 MB**，SHA256 `67DA4733EB95A0C132DE721DF815D9C54BA018B779DFD5BB71F55C0F33413915` |
-| release 构建 | `./gradlew :app:assembleRelease` | R8 混淆后 `app-release-unsigned.apk` **1.34 MB**（无 `keystore.properties`，未签名），SHA256 `B70082E76C790D020B10BB6CFAF47D44D1E0BC61033155B7220BDCDC18032189` |
-| 包信息校验 | `aapt2 dump badging` | debug / release 均：包名 `com.mouthpiece.app`、versionCode 5、versionName 0.1.4、minSdk 26、targetSdk 36、label 嘴替、launchable `MainActivity` |
-| 模拟器冒烟（2026-11-22） | Android 16（API 36）x86_64 模拟器 | 28 个用例全部通过（含 mock AI 成功/失败/缓存/400 重试/安全拦截、推送权限与通知、分享卡片水印、持久化、清空、深色模式），**无崩溃 / 无 ANR**；报告见本地 `deliverables/emulator-smoke/模拟器冒烟测试报告.md`（不入库） |
-
-> 注：debug APK 的二进制受 debug 签名与打包元数据影响，**重复 `assembleDebug` 的 SHA256 可能不同**；表中为本次交付产物实测值（构建输入代码/资源相同，仅打包元数据差异）。release 包同理。
-
-### 性能与代码质量优化专项（2026-11-22，追加）
-
-> 背景：功能对齐完成后，针对「启动/响应速度、内存占用、代码质量」做了一轮专项优化。模块划分、改动明细与前后实测数据见 [`改进计划.md`](改进计划.md) §11。
-
-- **启动**：历史记录改为**异步加载**（主线程不再同步读盘 + 解析最多 500 条 JSON）；`ShareCardRenderer`（14 个 Paint + 2 个 Typeface）改懒加载；推送计划同步下沉到后台 IO。
-- **重组**：`AppRoot` 收敛为**纯组合根**，新增 `ui/routes/`（5 个路由）与 `ui/state/`（页面级不可变状态）；输入框打字不再触发根与无关屏重组，跨模块模型类由 `compose-stability.conf` 声明为稳定类型。
-- **响应**：历史搜索过滤从主线程下沉到 `Dispatchers.Default`（`mapLatest` 取消过期过滤）；历史页首次打开不再闪一帧空态。
-- **内存/IO**：历史落盘从「每次复制整份旧文件」改为 **rename 轮转备份**（少一次全量读写）；分享渲染器不占冷启动。
-- **代码质量**：`MainViewModel` 324 → ~250 行（生成并发编排拆到 `vm/generation/`，计费判定抽到 `:core:domain` 纯函数并有真值表测试）；新增纯 JVM 单测 30 个（app 16 → 46 用例），`lint` 保持 **0 error / 3 warning**。
-- **可复现分析**：`./gradlew :app:compileDebugKotlin -PcomposeReports` 可生成 Compose 编译器 skippability 报告（`app/build/compose_reports/`）。
-
-### 离线意图判断与意图化话术（2026-11-28，新增功能）
-
-> 完整设计、模型规格、评估数据与复现步骤见 [`docs/08-离线意图分类与意图话术.md`](docs/08-离线意图分类与意图话术.md)；训练/导出工具在 [`tools/intent/`](tools/intent/README.md)。
-
-- **做什么**：离线兜底（未配置 API Key / AI 调用失败）不再只从「每种风格的 3 条通用话术」里挑，而是先判断对方这句话的**意图**（7 类：请求/邀约/疑问/指责/道歉/暧昧/闲聊），再按「风格 × 意图」选更贴题的话术（12 风格 × 6 意图 × 2 条）。
-- **怎么判断**：关键词规则（原实现，确定性）+ **内置小模型**（字符 n-gram 哈希 + int8 量化线性分类器）。默认**模型优先**（置信度 <0.30，或 ≤3 字极短文本 <0.50 时回退规则），模型异常也回退规则。权重 28 KB 内嵌 dex（base64 38 KB），**无新依赖、无 IO、不占冷启动**，纯 JVM 可测。
-- **数据与效果（V2，2026-11-28）**：训练语料 **1190 条**（840 基础 + 350 反讽/超短句扩充），评估 **280 条**（175 基础 + 105 高难度）。合并评估集 macro-F1：规则 **0.387** → 模型 **0.802**（默认混合 **0.806**）；**高难度反讽/短句集 0.758**（规则 0.336）。CI 门禁：合并集模型 ≥0.78 且比规则高 ≥0.03、高难度集 ≥0.60、默认策略难例语义正确；规则 17 个锚点行为不变（规则本身未改）。
-- **上层功能（V2）**：生成页输入后显示「意图 · 指责」等标签，并按意图推荐最多 2 个风格（如指责→绵里藏针、请求→温柔拒绝），点击即加入横向对比；闲聊不打扰、推荐受场景过滤。代码见 `StyleRecommender` / `IntentSuggestionBar`。
-- **行为边界**：`CHAT`（闲聊/陈述）与未收录组合**仍用原通用话术（逐字未改）**；意图话术是独立新增层，可一键回退「规则策略 / 原话术 / UI 提示」。
-- **包体与实测**：release APK **1.32 → 1.34 MB（+20 KB）**；模拟器实测（BLAME/REQUEST 标签与推荐、点击应用、反讽识别、CHAT 不打扰、计费与历史落盘、无崩溃）通过。详见 [docs/08](docs/08-离线意图分类与意图话术.md)。
-
-已实测的冻结基线（**不要改**）：包名 `com.mouthpiece.app`、`versionCode 5` / `versionName 0.1.4`、minSdk 26 / targetSdk 36 / compileSdk 36、AGP 8.12.0 / Gradle 8.14.3 / Kotlin 2.1.20 / JDK 17，均与原发布包一致。
+<sub>截图来自 Android 16（API 36）模拟器；首屏横幅为「未配置 AI Key、使用离线模板」时的默认状态。</sub>
 
 ---
 
-## 二、构建与验证
+## 目录
 
-### 2.1 本机构建（Windows + Git Bash 示例）
+- [功能](#功能)
+- [快速开始](#快速开始)
+- [项目结构](#项目结构)
+- [架构与模块](#架构与模块)
+- [离线意图分类](#离线意图分类)
+- [测试与验证](#测试与验证)
+- [隐私与数据](#隐私与数据)
+- [已知限制](#已知限制)
+- [文档索引](#文档索引)
+- [背景：v0.1.4 恢复与重建](#背景v014-恢复与重建)
+- [许可](#许可)
 
-```bash
-cd "D:/AI Work Area/DSH/software/zuiti"
+## 功能
 
-# 环境（本机工具链；脚本也会自动探测，见 scripts/README.md）
-export JAVA_HOME="D:/mouthpiece/.toolchain/jdk/jdk-17.0.20.1+1"
-export ANDROID_HOME="D:/mouthpiece/.toolchain/android-sdk"
+### 回复生成
 
-# 一键检查（= CI 门禁：core 三个模块单测 + :app assembleDebug）
-bash scripts/check.sh
+- 粘贴对方的话（可选补充要求），从 **12 种风格**里挑最多 5 种横向对比，按 **4 类场景**（职场 / 恋爱 / 社交 / 通用 + 全部）过滤，并调节 1–5 档表达强度。
+- 配置了 AI 服务时走 OpenAI 兼容的 `/chat/completions`；未配置、网络失败、服务异常时自动回退**离线模板**，并在页面顶部明确提示当前模式。回复支持复制、换一批、单条重新生成。
+- 安全过滤（输入违规词 + 输出黑名单 + 否定前缀白名单）、40 秒超时预算与两类自动重试（服务端不支持 `reasoning_effort` 参数 / 输出被 `max_tokens` 截断）、回复 LRU 缓存；分享卡片可开关水印。
 
-# 质量门禁（M3：app 单测 49 用例 + Android Lint）
-bash scripts/check.sh --app-tests --lint
+### 离线意图分类（2026-11-28 更新）
 
-# 一键构建 debug APK
-bash scripts/build.sh
-```
+- 离线兜底不再只从「每种风格的 3 条通用话术」里挑，而是先判断对方这句话属于 **7 类意图**之一（请求 / 邀约 / 疑问 / 指责 / 道歉 / 暧昧 / 闲聊），再按「风格 × 意图」选择话术（12 风格 × 6 意图 × 2 条）。
+- 判断方式是**关键词规则 + 内嵌 int8 小模型**的混合分类器：字符 n-gram 哈希 + 多项逻辑回归，权重 28 KB 内嵌 dex，纯 Kotlin 推理，**无新依赖、无 IO、不占启动**。
+- 生成页输入后显示「意图 · 指责」标签，并按意图**推荐最多 2 个风格**（如指责 → 绵里藏针，请求 → 温柔拒绝），点一下即可加入横向对比；闲聊不打扰。详见 [docs/08](docs/08-离线意图分类与意图话术.md)。
 
-不用脚本、直接用 Gradle Wrapper 也可以：
+### 历史、推送与设置
 
-```bash
-cd android-project
+- 历史自动保存（上限 500 条），支持搜索、只看收藏、再次生成同款、单条删除 / 清空全部；**无痕模式**下不写入历史。
+- 每日推送一条沟通话术（WorkManager），另有「断签提醒」；通知权限、推送时间可配置。
+- 免费额度 **10 次/天**（跨天自动重置），本地 Pro 开关解除限制（**支付逻辑未实现**）。
+- 系统分享 / 选中文本菜单可直接把外部文字灌进输入框；个性化对象档案（人设）可按对象保存。
 
-# core 单测（domain 58 + data 31；debug/release 变体各跑一次）
-./gradlew --console=plain :core:model:test :core:domain:test :core:data:test
+## 快速开始
 
-# debug 构建
-./gradlew --console=plain :app:assembleDebug
+### 环境要求
 
-# app 单测（7 个测试类 / 49 用例）
-./gradlew --console=plain :app:testDebugUnitTest
-
-# Android Lint（0 errors / 3 warnings）
-./gradlew --console=plain :app:lintDebug
-
-# release 构建（未配置签名时产出未签名包）
-./gradlew --console=plain :app:assembleRelease
-```
-
-PowerShell（Windows 原生）等价写法：
-
-```powershell
-cd "D:\AI Work Area\DSH\software\zuiti"
-$env:JAVA_HOME = "D:\mouthpiece\.toolchain\jdk\jdk-17.0.20.1+1"
-$env:ANDROID_HOME = "D:\mouthpiece\.toolchain\android-sdk"
-cd android-project
-.\gradlew.bat --console=plain :core:model:test :core:domain:test :core:data:test :app:assembleDebug
-```
-
-> **新环境第一次构建前**：确认 `android-project/local.properties` 存在（内容 `sdk.dir=<Android SDK 路径>`，该文件不入库，可由 Android Studio 自动生成）；并确认 `android-project/gradle/wrapper/gradle-wrapper.jar` 已随仓库提交（否则 `./gradlew` 无法启动）。
-
-### 2.2 CI（GitHub Actions）
-
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml)：
-
-- **触发**：push 到 `main`、向 `main` 提 PR、手动 `workflow_dispatch`
-- **环境**：`ubuntu-latest` + Temurin JDK 17 + Android SDK（`platforms;android-36`、`build-tools;35.0.0` + `36.0.0`；AGP 8.12 默认用 35.0.0）+ Gradle Wrapper 8.14.3（[`gradle/actions/setup-gradle@v4`](https://github.com/gradle/actions) 负责依赖缓存）
-- **命令**：
-
-  ```bash
-  cd android-project
-  ./gradlew --console=plain --stacktrace \
-    :core:model:test :core:domain:test :core:data:test :app:assembleDebug
-  ```
-
-- **产物**：`app-debug.apk` 作为 Actions artifact 上传（保留 14 天）；构建失败时额外上传测试报告
-
-> CI 门禁只跑「core 单测 + `:app:assembleDebug`」；`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 属于 M3 本地验收命令（见 §2.1 / §2.3），为控制 CI 时长未加入工作流。
-
-### 2.3 产物路径
-
-| 内容 | 路径 |
+| 项 | 版本 |
 | --- | --- |
-| debug APK | `android-project/app/build/outputs/apk/debug/app-debug.apk`（**10.58 MB**，SHA256 见 §一） |
-| release APK | `android-project/app/build/outputs/apk/release/`（当前未配置签名 → `app-release-unsigned.apk` **1.34 MB**；配置签名后为 `app-release.apk`） |
-| core 单测报告 | `android-project/core/*/build/reports/tests/` |
-| app 单测报告 | `android-project/app/build/reports/tests/testDebugUnitTest/`（7 个测试类 / 49 用例） |
-| Lint 报告（0 errors / 3 warnings） | `android-project/app/build/reports/lint-results-debug.html`（另有 `.txt` / `.xml`） |
+| JDK | 17 |
+| Android SDK | `platforms;android-36`、`build-tools;35.0.0` + `36.0.0` |
+| Gradle | 8.14.3（仓库自带 Wrapper，无需另装） |
+| 设备 | Android 8.0（API 26）及以上 |
 
-### 2.4 release 签名
+`android-project/local.properties` 不入库，需要指向本机 SDK（`sdk.dir=...`，Android Studio 会自动生成）；`gradle/wrapper/gradle-wrapper.jar` 已随仓库提交。
 
-`android-project/app/build.gradle.kts` 已带 release 签名骨架，读取顺序：
+### 命令行构建
 
-1. `android-project/keystore.properties`
-2. 仓库根 `keystore.properties`（模板：[`keystore.properties.example`](keystore.properties.example)）
+```bash
+cd android-project
 
-**两个文件都不存在（或字段不全）时不会报错**，release 构建自动降级为未签名包 `app-release-unsigned.apk`，`assembleDebug` 完全不受影响。配置方法见 [`keystore.properties.example`](keystore.properties.example) 与 [`scripts/README.md`](scripts/README.md) §四。
+# core 单测 + debug APK（= CI 门禁）
+./gradlew :core:model:test :core:domain:test :core:data:test :app:assembleDebug
 
-> ⚠️ 原发布包的签名私钥不可恢复（包里只有公钥证书），重新发布必须使用**新签名**，与原 App 签名不同 → 老用户只能卸载重装。见 [docs/07](docs/07-源码完整性与已知限制.md) §7.9。
+# app 单测 + Android Lint
+./gradlew :app:testDebugUnitTest :app:lintDebug
 
----
+# release（未配置签名时产出未签名包 app-release-unsigned.apk）
+./gradlew :app:assembleRelease
+```
 
-## 三、目录说明
+Windows 用 `gradlew.bat`；也可以用脚本一键执行：
+
+```bash
+bash scripts/check.sh                 # 等价 CI：core 单测 + :app assembleDebug
+bash scripts/check.sh --app-tests     # 追加 app 单测
+bash scripts/check.sh --lint          # 追加上 Android Lint
+bash scripts/build.sh                 # 构建 debug APK
+```
+
+脚本会自动探测 `JAVA_HOME` / `ANDROID_HOME`（本机工具链路径按需 `export`），详见 [scripts/README.md](scripts/README.md)。
+
+### 运行
+
+1. 安装 `android-project/app/build/outputs/apk/debug/app-debug.apk` 到设备或模拟器；
+2. 不配置也能用（离线模板）；要启用 AI，进入「设置 → AI 服务」，填接口地址（到 `/v1` 为止）、API Key、模型名；
+3. 回到「生成」页粘贴对方的话即可。App **不内置任何 Key**；除非你在设置里配置了 AI 接口，否则输入不会离开设备。
+
+### 离线意图模型工具链（开发期，非 APK 构建依赖）
+
+```bash
+python tools/intent/check_data.py        # 语料自检：PII / 重复 / 双拷贝 / 特征一致性
+python tools/intent/train.py --search    # 训练 + 5 折 CV + 评估（纯标准库）
+python tools/intent/export_kotlin.py     # 生成 :core:domain/intent/IntentModelWeights.kt
+python tools/intent/export_hints.py      # 生成 :core:domain/prompt/IntentHintCatalog.kt
+python tools/intent/predict.py "呵呵"     # 单句调试：规则 / 模型 / 默认混合策略
+```
+
+改语料或特征后必须重新训练并导出（CI 里的 `IntentEvaluationTest` 会卡模型质量门禁），流程见 [tools/intent/README.md](tools/intent/README.md)。
+
+## 项目结构
 
 ```
 .
-├── README.md                     ← 你正在看的文件
-├── 改进计划.md                    ← 本次工程化改进的执行计划（里程碑、分工、验收）
-├── 项目说明.html                  ← 恢复期的图文版总览（快照，未随本次改进更新）
-├── docs/                         ← 项目文档（建议按顺序读，07 必读）
-│   ├── 01-架构与模块.md
-│   ├── 02-数据模型与持久化.md
-│   ├── 03-AI网关与提示词.md
-│   ├── 04-风格场景人设目录.md
-│   ├── 05-功能规则清单.md          ← 行为验收清单（M2 逐条核对依据）
-│   ├── 06-重建与重启指南.md
-│   └── 07-源码完整性与已知限制.md  ← 重要：先看这个再动手
-├── source/                       ← 恢复出的应用源码（Java，104 个文件）
-│   └── com/mouthpiece/app/...    ← ★ 唯一行为参考；不是可编译工程
-├── resources/                    ← 从发布包中取出的资源
-│   ├── AndroidManifest.xml       ← 可直接阅读的明文清单（恢复快照）
-│   └── res/                      ← 图标、通知栏样式、file_paths 等
-├── android-project/              ← 重建的 Gradle 工程（模块化：4 个模块）
-│   ├── gradlew / gradlew.bat     ← Gradle Wrapper 8.14.3（jar 必须入库）
-│   ├── settings.gradle.kts       ← include(":core:model", ":core:domain", ":core:data", ":app")
-│   ├── build.gradle.kts
-│   ├── gradle.properties
-│   ├── gradle/libs.versions.toml ← 版本号全部为实测值
-│   │
-│   ├── core/                     ★ 已用 Kotlin 重写，模块化（45 文件 / ~2600 行）
-│   │   ├── README.md             模块划分 + 文件对照表 + 已修正问题 + 用法
-│   │   ├── model/                :core:model   纯 Kotlin 数据模型（零 Android 依赖）
-│   │   ├── domain/               :core:domain  纯 Kotlin 业务规则（零 Android 依赖）
-│   │   └── data/                 :core:data    Android 数据层
-│   │
-│   └── app/                      ★ Kotlin 重写完成（M1–M3）
-│       ├── build.gradle.kts      :app 壳（签名骨架 + 测试目录）
-│       ├── proguard-rules.pro
-│       └── src/
-│           ├── main/java/com/mouthpiece/app/   ← Kotlin 源码（入口 / vm（含 generation）/ push / ui（routes + state + screens））
-│           ├── main/res/                       ← 已精简为业务必需的资源
-│           ├── reference/java/                 ← ⚠️ 反编译 Java（76 个文件，不参与编译，检索用）
-│           └── test/kotlin/                    ← 7 个纯 JVM 测试类 / 49 用例
-│
-├── scripts/                      ← 本地一键构建 / 检查（build.sh、check.sh）
-├── tools/intent/                 ← 离线意图模型训练/导出（Python 开发期工具，不参与 APK 构建）
-├── docs/08-离线意图分类与意图话术.md ← 意图分类 + 意图话术的设计与实测
-├── keystore.properties.example   ← release 签名配置模板（真正的 keystore.properties 不入库）
-└── .github/workflows/ci.yml      ← GitHub Actions CI
+├── android-project/          Gradle 工程（4 个模块，Kotlin + Compose）
+│   ├── app/                  :app —— 入口 / VM / 推送 / Compose UI
+│   │   └── src/reference/    反编译 Java（76 文件，不参与编译，仅检索）
+│   ├── core/
+│   │   ├── model/            :core:model —— 纯 Kotlin 数据模型
+│   │   ├── domain/           :core:domain —— 纯 Kotlin 业务规则（风格/提示词/安全/离线模板/意图）
+│   │   └── data/             :core:data —— Android 数据层（AI 网关 / 仓储 / 存储 / 分享渲染）
+│   ├── gradlew* / gradle/    Gradle Wrapper 8.14.3
+│   └── README.md             工程结构、模块依赖与构建细节
+├── docs/                     设计、规则、恢复与限制文档（01–08）
+├── source/                   v0.1.4 debug 包恢复出的 Java 源码（104 文件，行为参考）
+├── resources/                从发布包恢复的资源与明文 Manifest
+├── tools/intent/             离线意图模型的训练 / 导出 / 校验工具（Python）
+├── scripts/                  本地一键构建与检查脚本
+├── .github/workflows/ci.yml  GitHub Actions
+├── 改进计划.md                改进执行计划与里程碑记录
+└── 项目说明.html              恢复期的图文总览（历史快照）
 ```
 
----
+不入库的内容：原始 APK、`keystore.properties`（仅提交 `keystore.properties.example`）、`local.properties`、构建产物、`deliverables/`（本地验证证据）。
 
-## 四、这个 App 是做什么的
+## 架构与模块
 
-### 4.1 项目速览
+依赖方向单向：`:app → :core:data → :core:domain → :core:model`。`:core:model` / `:core:domain` 是纯 Kotlin（零 Android 依赖），可以在 JVM 上直接跑单测；Android 相关能力全部收在 `:core:data` 与 `:app`。
 
-| 项目 | 值 |
-| --- | --- |
-| 应用名 | 嘴替 |
-| 包名 | `com.mouthpiece.app` |
-| versionName / versionCode | `0.1.4` / `5` |
-| minSdk / targetSdk / compileSdk | 26 / 36 / 36 |
-| 技术栈 | Kotlin + Jetpack Compose（单 Activity，无 Fragment、无 XML 布局） |
-| 构建环境 | Gradle 8.14.3、AGP 8.12.0、Kotlin 2.1.20、Java 17 |
-| 架构 | 简化 MVVM + 手写 ServiceLocator 依赖容器 |
-| 数据层 | SharedPreferences + `org.json` 手工序列化（**未使用 Room 存储业务数据**） |
-| 网络层 | `HttpURLConnection` 直连 OpenAI 兼容 `/chat/completions` |
-| 应用自身代码 | 310 个类 / 1604 个方法（按 debug 包统计） |
+```
+:app  ──▶  :core:data  ──▶  :core:domain  ──▶  :core:model
+```
 
-一句话：**「不知道怎么回消息？粘过来，三秒给你几个版本。」**
-
-用户把对方发来的话粘贴进 App → 选择场景（职场/恋爱/社交/通用）+ 风格（最多 5 种）+ 表达强度（1–5 档）→ App 组装提示词调用用户自带的 OpenAI 兼容大模型 → 生成多条可直接发送的回复 → 可复制、收藏、生成分享卡片。
-
-核心业务规则（细节见 [`docs/05-功能规则清单.md`](docs/05-功能规则清单.md)）：
-
-- **自带 Key 模式**：不内置任何 API Key，用户在「设置」里填接口地址 + Key + 模型名；未配置时全部走**内置离线模板**，功能可用但不够贴合语境。
-- **免费额度**：每天 10 次（`FREE_DAILY_QUOTA = 10`），跨天自动重置；`isPro` 开关可解锁无限次（会员逻辑**未实现支付**，仅本地开关）。
-- **安全过滤**：输入 24 个违规词黑名单 + 输出 8 个黑名单，带「否定前缀白名单」（如「不要开盒」不会被拦）。
-- **无痕模式**：开启后不写入本地历史。
-- **每日推送**：WorkManager 每 24h 推一条沟通话术；另有「断签提醒」（当天一次都没用才发）。
-- **分享入口**：支持系统分享（`ACTION_SEND`）和选中文本菜单（`ACTION_PROCESS_TEXT`），把外部文本直接灌进输入框。
-
-### 4.2 两个构建变体的差异（决定以哪个为恢复来源）
-
-| | debug 包 | release 包 |
+| 层 | 职责 | 代表性实现 |
 | --- | --- | --- |
-| 体积 | 11.0 MB | 1.3 MB |
-| dex 数量 | 10 | 1 |
-| 总类数 | 15,160 | 2,928 |
-| **应用自身类数** | **310（类名完整）** | **3（`A/a`、`d2/c` 之类，release 构建被 R8 全量重命名）** |
-| 可否作为恢复来源 | ✅ 可以 | ❌ 不可用 |
+| `:core:model` | 数据模型、枚举、序列化结构 | `StylePreset`、`Scene`、`AppSettings`、`HistoryEntry` |
+| `:core:domain` | 无 Android 依赖的业务规则 | `StyleCatalog`、`PromptBuilder`、`SafetyFilter`、`LocalTemplateEngine`、`HybridIntentClassifier`、`StyleRecommender`、计费纯函数 |
+| `:core:data` | 网关、仓储、持久化、渲染 | `OpenAiCompatGateway`（重试/缓存）、`ReplyRepository`、`HistoryStore`、`SettingsStore`、`ShareCardRenderer` |
+| `:app` | 应用壳与 UI | `ServiceLocator`（手写 DI）、`MainViewModel`、`ui/routes`、`ui/screens`、`push` |
 
-> **结论：debug 包未做名称混淆，是唯一可用于源码恢复的构建变体。**
-> release 包保留了完整依赖清单（`META-INF/*.version`），但业务代码的类名与方法名已被 R8 重写。
+其他设计要点：
 
----
+- **单 Activity + Compose**，`AppRoot` 只做组合根；页面按 `ui/routes/`（5 个路由）+ `ui/state/`（不可变页面状态）拆分，屏幕只接收「状态 + 回调」。
+- **手写 ServiceLocator** 装配依赖，不引入 DI 框架；ViewModel 由 `VmFactory` 创建。
+- **存储**：`SharedPreferences` + `org.json` 手工序列化（无 Room）；历史 500 条上限、500ms 防抖合并写、rename 轮转备份，加载异步化以不阻塞冷启动。
+- **网络**：`HttpURLConnection` 直连 OpenAI 兼容接口，失败按错误码映射可读提示并做两类自动重试；回复结果带访问序 LRU 缓存（200 条，多风格并发生成时也安全）。
+- 详细拆分依据与历史修正记录见 [android-project/core/README.md](android-project/core/README.md) 与 [android-project/README.md](android-project/README.md)。
 
-## 五、完成情况与后续维护
+## 离线意图分类
 
-### 5.1 已完成：核心层（模块化为 model / domain / data 三层）
+> 完整设计、数据、实验与复现步骤：[docs/08-离线意图分类与意图话术.md](docs/08-离线意图分类与意图话术.md)
 
-`android-project/core/` 是**用 Kotlin 重写并模块化好的核心层**，45 个单职责文件、约 2600 行主源码，已在本机真实 Gradle 构建与测试中验证：
+**流程**：输入文本 → `HybridIntentClassifier`（默认 `MODEL_FIRST`）→ 模型置信度够高就用模型，低于阈值（普通 0.30 / ≤3 字短句 0.50）或模型异常时回退 `RuleIntentClassifier`（原有关键词规则，行为未改）→ 得到 7 类意图之一 → 离线话术选「风格 × 意图」，首页展示标签与推荐风格。
 
-```
-测试：./gradlew :core:model:test :core:domain:test :core:data:test
-      →  :core:domain 110 tests + :core:data 60 tests  = 170 tests 全绿
-      （domain 跑一次 + data 的 debug/release 变体各一次，合计 230 次执行）
-```
+**实测指标**（语料：训练 1190 条 = 840 基础 + 350 反讽/超短句扩充；评估 280 条 = 175 基础 + 105 高难度）：
 
-包括 12 种风格目录、提示词组装、三层安全过滤、离线模板引擎、AI 网关（含重试策略）、生成编排与 LRU 缓存、三个持久化 Store、分享卡片渲染。
+| 评估集 | 规则基线 | 模型（float） | Kotlin 量化后 |
+| --- | --- | --- | --- |
+| 基础集（175 条） | 0.4124 | **0.8330** | — |
+| 高难度集（105 条，反讽/短句） | 0.3359 | **0.7684** | 0.7576 |
+| 合并（280 条） | 0.3867 | **0.8090** | 0.8020（默认混合 0.8060） |
 
-详见 [`android-project/core/README.md`](android-project/core/README.md) —— 里面有**模块划分依据**、**旧文件 → 新文件的拆分明细**、**5 处已修正问题的说明**。
+- 指标为 macro-F1；5 折 CV 0.7828；float → int8 量化一致率 99.29%。
+- 默认策略由「规则优先」切换为「模型优先」，因为模型在三套评估集上均优于原策略（原策略 float 合并 F1 0.7696）。
+- CI 门禁：合并集模型 ≥ 0.78 且比规则高 ≥ 0.03、高难度集 ≥ 0.60、默认策略难例语义正确；规则 17 个锚点行为保持不变。
+- 可回退：`HybridIntentClassifier(strategy = RULES_FIRST_RESIDUAL)` 回到规则优先；`LocalTemplateEngine(intentHintsEnabled = false)` 关闭意图话术；移除 `IntentSuggestionBar` 即关掉首页提示。
+- 闲聊（CHAT）与未收录组合仍使用**原有的通用话术（逐字未改）**，意图话术只是新增层。
 
-### 5.2 已完成：`:app` 从反编译 Java 重写为 Kotlin（M1 + M2）
+## 测试与验证
 
-- 反编译参考 Java 已移到 `android-project/app/src/reference/java/`（76 个文件，**不参与编译**），只作检索/解引用；仓库根 `source/`（104 个文件）仍是**唯一行为参考**。
-- 已重写：`AppInfo`、`ServiceLocator`、`MouthpieceApp`、`MainActivity`、`ui/theme/*`、`ui/Tab`、`ui/AppRoot`、`ui/components/*`、`ui/screens/*`（5 个屏幕）、`vm/*`、`push/*`。
-- Manifest 与 `res/` 已按「业务必需」清理，不再直接使用 APK dump 的整包合并清单/资源。
-- `./gradlew :app:assembleDebug` 成功，最终 `app-debug.apk` **10.58 MB**；包名/版本/SDK 经 `aapt2` 验证与原包一致。
+### 单测与 CI
 
-### 5.3 已完成：5 个屏幕 + AppRoot 集成（M2）
-
-| 屏幕 | 文件（`android-project/app/src/main/java/com/mouthpiece/app/ui/screens/`） | 状态 |
-| --- | --- | --- |
-| 生成页 | `HomeScreen.kt` | ✅ 完成 |
-| 结果页 | `ResultScreen.kt` | ✅ 完成 |
-| 历史页 | `HistoryScreen.kt` | ✅ 完成 |
-| 对象页 | `PersonaScreen.kt` | ✅ 完成 |
-| 设置页 | `SettingsScreen.kt` | ✅ 完成 |
-
-屏幕只接收「状态 + 回调」，不持有 ViewModel；中文文案逐字照抄 `source/`（原项目没有 strings.xml 业务文案）。实现目标是「结构 + 文案 + 交互对齐」，**像素级布局不可复原**（原因见 [`docs/07`](docs/07-源码完整性与已知限制.md) §7.5）。
-
-### 5.4 已完成：测试 / Lint / Release（M3）
-
-- **app 单测**：7 个测试类 / 49 用例，全部通过（生成编排 13、历史过滤 8、页面状态映射 12、`PushTimeTest` 5、`DailyTipCatalogTest` 5、`MainUiStateTest` 6），均为纯 JVM 测试、不需要设备。
-- **Android Lint**：`:app:lintDebug` **0 errors / 3 warnings**。3 个 warning（`app_slogan` 未使用、2 个 adaptive icon 缺 monochrome）是有意保留以与原 APK 资源一致。
-- **release 构建**：`:app:assembleRelease` 成功，R8 混淆后 `app-release-unsigned.apk` **1.32 MB**。当前未提供 `keystore.properties`，所以是未签名包；签名配置见 [`keystore.properties.example`](keystore.properties.example) 与 [`scripts/README.md`](scripts/README.md) §四。
-- **CI**：[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 门禁跑 core 单测 + `:app:assembleDebug`，并上传 debug APK artifact。
-
-### 5.5 后续修改的约束（冻结项）
-
-1. **不改**包名 / 版本号 / SDK 等级 / 页面结构 / 全部中文文案 / 业务规则 / 数据格式；**不新增运行时依赖**。
-2. core 里已修正的 5 处工具输出错误**保留**（见 [`android-project/core/README.md`](android-project/core/README.md) §三），不要「改回去」。
-3. 改 UI / VM 前先读 [`docs/05-功能规则清单.md`](docs/05-功能规则清单.md)（行为规则与验收清单）和 [`docs/07`](docs/07-源码完整性与已知限制.md)（恢复损失与不确定点）。
-4. **模拟器冒烟已完成（2026-11-22）**：Android 16（API 36）x86_64 模拟器上完成安装/启动、生成（离线 + mock AI 成功/失败/缓存/重试/安全拦截）、计费、历史、档案、设置、推送权限与预览、分享卡片、外部文本、持久化、清空、深色模式与横屏检查，**无崩溃 / 无 ANR**；证据与报告在本地 `deliverables/emulator-smoke/`（未入库）。**真机**（真实 AI 服务网络、到点推送、省电策略、商店分发）仍需补测；详见 [`docs/07`](docs/07-源码完整性与已知限制.md) §7.0。
-5. 安全词表覆盖缺口（D1）、会员支付未实现（D3）等产品层决策保持原样，需作者决定是否改。
-
-### 5.6 用 Android Studio 打开工程
-
-打开 `android-project/` 即可：`:core:*` 与 `:app` 都正常。`app/src/reference/java` 不是源码集，但 IDE 仍会索引它、可能显示大量红色报错——这是反编译参考代码（Kotlin 语法糖已被展开），**不影响编译**；可在 IDE 里把 `app/src/reference` 标记为 Plain Text / Excluded 消除干扰。
-
----
-
-## 六、资料来源与可信度
-
-| 证据类型 | 说明 |
+| 项 | 结果 |
 | --- | --- |
-| 源码恢复 | jadx 1.5.6 对 debug 包 10 个 dex 的处理，`--show-bad-code` 保留不完整代码 |
-| 清单/资源 | 解码 `resources.arsc` 与二进制 AXML |
-| 结构清点 | androguard 4.1.4 统计类/方法/包分布 |
-| 依赖版本 | 包内 `META-INF/*.version`（Google 官方写入）+ `kotlin-tooling-metadata.json` |
-| 字符串 | 从 dex 字符串池提取（含全部中文文案、system prompt、离线话术） |
+| `:core:domain` | **110 用例**（13 个测试类），含意图评估门禁与推荐器测试 |
+| `:core:data` | **60 用例**（debug / release 变体各跑一次，合计 120 次执行） |
+| `:app` | **49 用例**（7 个测试类，纯 JVM，无需设备） |
+| 合计 | **219 个 JVM 用例**全部通过（core 因 data 的 debug/release 双变体共执行 230 次，app 再执行 49 次） |
+| Android Lint | **0 errors / 3 warnings**（未使用字符串 1 + adaptive icon 缺 monochrome 2，均有意保留以与原包资源一致） |
+| GitHub Actions | [CI](https://github.com/mengqiu2025/mouthpiece-android/actions/workflows/ci.yml) 在 push / PR 到 `main` 时跑「core 单测 + `:app:assembleDebug`」，并上传 debug APK artifact（保留 14 天） |
 
-**所有版本号、常量、文案均为实测值，不是推测值。** 少数无法从静态分析确定的点（如 UI 交互细节、动画参数）已在 [`docs/07`](docs/07-源码完整性与已知限制.md) 中逐条标注。
+测试不依赖 Robolectric / 真机：业务规则全部下沉到纯 Kotlin 层，ViewModel 状态映射、生成编排、计费判定与历史过滤也都有纯 JVM 测试。
 
----
+### 模拟器冒烟
 
-## 七、原始构建产物与校验
+在 Android 16（API 36）x86_64 模拟器上完成 **28 个用例**：安装启动、离线生成、mock AI 成功 / 失败 / 缓存 / 400 重试 / 安全拦截、计费、历史落盘、对象档案、设置、推送权限与通知、分享卡片水印、外部文本灌入、持久化与清空、深色模式与横屏 —— **无崩溃 / 无 ANR**。V2 的意图标签与风格推荐也在模拟器上实测通过（指责 / 请求标签、点击加入对比、闲聊不打扰）。证据保存在本地 `deliverables/`（不入库）。
+
+### 性能专项（2026-11-22）
+
+- 冷启动 **−5.2%**：历史异步加载、分享渲染器懒加载、推送计划下沉后台 IO；
+- 交互 CPU **−3.6%**：输入不再触发根布局与无关屏重组、历史搜索过滤下沉 `Dispatchers.Default`；
+- 写盘更省：历史落盘由「每次复制整份旧文件」改为 rename 轮转备份。
+
+### 当前构建产物
+
+| 产物 | 体积 | SHA-256（本次本地构建） |
+| --- | --- | --- |
+| `app-debug.apk` | 10.58 MB | `67DA4733EB95A0C132DE721DF815D9C54BA018B779DFD5BB71F55C0F33413915` |
+| `app-release-unsigned.apk`（R8） | 1.34 MB | `B70082E76C790D020B10BB6CFAF47D44D1E0BC61033155B7220BDCDC18032189` |
+
+包信息经 `aapt2` 校验：`com.mouthpiece.app`、versionCode 5、versionName 0.1.4、minSdk 26、targetSdk 36、label 嘴替、可启动 `MainActivity`。构建产物受打包元数据影响，重复构建的 SHA-256 可能不同。
+
+**冻结基线**（为保持与原发布版一致，不随意修改）：包名 / versionCode / versionName / minSdk / targetSdk / compileSdk / 全部中文文案 / 数据格式；离线意图模型不引入新的运行时依赖。
+
+## 隐私与数据
+
+- **无账号、无广告、无统计与遥测**，App 自身不向任何第三方服务器上报数据。
+- 只有配置了 AI 服务时，才会把你输入的内容发往**你自己填写的接口**；API Key 仅保存在本机 `SharedPreferences`（明文，不做云端同步）。
+- 历史与收藏只存本机，可逐条删除 / 清空全部；无痕模式不写入历史。
+- 意图模型的训练语料是项目**自行构造**的脱敏样本，不含用户真实聊天记录；如需导入作者的真实脱敏语料，使用 `tools/intent/import_samples.py`（本地运行、自动脱敏、不联网、不提交原始数据）。
+
+## 已知限制
+
+- **原始工程已丢失**：本仓库的 `source/` / `resources/` 从 v0.1.4 debug 包恢复，`:app` 据此重写，**像素级布局无法复原**；先读 [docs/07](docs/07-源码完整性与已知限制.md) 再动 UI。
+- 原发布包的**签名私钥不可恢复**，重新发布必须使用新签名，老用户需要卸载重装。
+- 真机未联测：真实 AI 服务网络、到点推送、厂商省电策略、应用商店分发仍需真机验证（模拟器 + mock 服务已覆盖功能路径）。
+- 会员 / 支付未实现，`isPro` 只是本地开关；部分产品层规则（安全词表覆盖、断签提醒文案）保持原样，是否调整需作者决定。
+- 意图模型：语料仍以构造样本为主（无线上真实数据），其中 BLAME（指责）类 F1 最低（量化后约 0.65），是下一步优先扩充方向；「模型优先」使 6/19 个规则锚点判断发生变化（3 个语义更优，已记录），可用 `RULES_FIRST_RESIDUAL` 回滚。
+- 未配置签名时 release 产物为未签名包，不能直接安装。
+
+## 文档索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [改进计划.md](改进计划.md) | 工程化改进的执行计划、里程碑与验收记录 |
+| [docs/01-架构与模块.md](docs/01-架构与模块.md) | 原始 App 的架构、模块与状态管理 |
+| [docs/02-数据模型与持久化.md](docs/02-数据模型与持久化.md) | 数据模型、SharedPreferences 键名、历史文件格式 |
+| [docs/03-AI网关与提示词.md](docs/03-AI网关与提示词.md) | AI 网关协议、提示词模板、错误处理 |
+| [docs/04-风格场景人设目录.md](docs/04-风格场景人设目录.md) | 12 种风格、场景、人设目录（原文照录） |
+| [docs/05-功能规则清单.md](docs/05-功能规则清单.md) | 业务规则与行为验收清单 |
+| [docs/06-重建与重启指南.md](docs/06-重建与重启指南.md) | 从发布包重建 / 重写的完整指南 |
+| [docs/07-源码完整性与已知限制.md](docs/07-源码完整性与已知限制.md) | 可靠度分级、恢复损失、已知限制 |
+| [docs/08-离线意图分类与意图话术.md](docs/08-离线意图分类与意图话术.md) | 意图模型设计、评估数据、UI 功能与维护方式 |
+| [android-project/README.md](android-project/README.md) | Gradle 工程结构、模块依赖、构建方式 |
+| [android-project/core/README.md](android-project/core/README.md) | core 模块划分、拆分明细、已修正问题 |
+| [tools/intent/README.md](tools/intent/README.md) | 语料、训练、导出、评估的复现步骤 |
+| [scripts/README.md](scripts/README.md) | 构建 / 检查脚本用法、签名、故障排查 |
+
+## 背景：v0.1.4 恢复与重建
+
+「嘴替」v0.1.4 的原始工程已丢失，本仓库是**从该版本 debug 发布包恢复并重建**的工程：反编译 Java（`source/`，未混淆，104 文件）作为行为参考，资源与 Manifest 从包中解出，`:app` 已用 Kotlin + Compose 重写为可构建、可测试、可跑 CI 的工程。release 包被 R8 全量重命名，只能提供依赖清单，不能用于恢复。
+
+原始发布包校验（不随仓库提交）：
 
 | 文件 | SHA-256 |
 | --- | --- |
 | `mouthpiece-0.1.4-debug.apk` | `9247df2367b68c00015c0ed8de20098d940d573b60916985c3844061724ddfd4` |
 | `mouthpiece-0.1.4-release.apk` | `9b0b137681d0808ce7b9abe96fa000cd6e072c712067a4e20595646f3b90f26d` |
 
-两个原始包体积较大，**未随本仓库提交**；`source/`、`resources/` 是它们的解包产物。恢复过程的中间材料（原始 APK、jadx/apktool 工具链、androguard 分析输出）保留在原始恢复工作区 `_reverse/`（**不在本仓库**，路径见 [docs/06](docs/06-重建与重启指南.md) §6.5、[docs/07](docs/07-源码完整性与已知限制.md) §7.10），可复现整个恢复流程。
+恢复过程的可靠度分级、无法复原的部分与保留材料见 [docs/07](docs/07-源码完整性与已知限制.md) 与 [docs/06](docs/06-重建与重启指南.md)。
 
----
+## 许可
 
-## 八、文档索引
-
-| 文档 | 内容 |
-| --- | --- |
-| [`改进计划.md`](改进计划.md) | 本次工程化改进的执行计划：里程碑、冻结项、工作分解、验收标准、风险 |
-| [`docs/01-架构与模块.md`](docs/01-架构与模块.md) | 原始 App 的架构、模块、状态管理 |
-| [`docs/02-数据模型与持久化.md`](docs/02-数据模型与持久化.md) | 数据模型、SharedPreferences 键名、历史文件格式 |
-| [`docs/03-AI网关与提示词.md`](docs/03-AI网关与提示词.md) | AI 网关协议、提示词模板、错误处理 |
-| [`docs/04-风格场景人设目录.md`](docs/04-风格场景人设目录.md) | 12 种风格、场景、人设目录（原文照录） |
-| [`docs/05-功能规则清单.md`](docs/05-功能规则清单.md) | 全部业务规则 + 行为验收清单（M2 已核对） |
-| [`docs/06-重建与重启指南.md`](docs/06-重建与重启指南.md) | 从发布包重建/重写的完整指南 |
-| [`docs/07-源码完整性与已知限制.md`](docs/07-源码完整性与已知限制.md) | 可靠度分级、恢复损失、已知限制（含本次改进后的现状更新） |
-| [`android-project/README.md`](android-project/README.md) | Gradle 工程结构、模块依赖、构建方式 |
-| [`android-project/core/README.md`](android-project/core/README.md) | core 模块划分、拆分明细、已修正问题、测试 |
-| [`scripts/README.md`](scripts/README.md) | 构建/检查脚本用法、签名、故障排查 |
+本仓库是作者的个人项目，**未附带开源许可证**（仓库中没有 LICENSE 文件）。如需转载、复用或二次开发，请先联系作者。
