@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mouthpiece.app.ui.components.UpdateAvailableDialog
 import com.mouthpiece.app.ui.routes.HistoryRoute
 import com.mouthpiece.app.ui.routes.HomeRoute
 import com.mouthpiece.app.ui.routes.PersonaRoute
@@ -30,6 +31,7 @@ import com.mouthpiece.app.vm.HistoryViewModel
 import com.mouthpiece.app.vm.MainViewModel
 import com.mouthpiece.app.vm.PersonaViewModel
 import com.mouthpiece.app.vm.SettingsViewModel
+import com.mouthpiece.app.vm.UpdateViewModel
 import com.mouthpiece.app.vm.VmFactory
 import kotlinx.coroutines.flow.Flow
 
@@ -55,6 +57,7 @@ fun AppRoot(sharedText: Flow<String>) {
     val historyViewModel: HistoryViewModel = viewModel(factory = VmFactory.history)
     val personaViewModel: PersonaViewModel = viewModel(factory = VmFactory.persona)
     val settingsViewModel: SettingsViewModel = viewModel(factory = VmFactory.settings)
+    val updateViewModel: UpdateViewModel = viewModel(factory = VmFactory.update)
 
     // 原实现用的是 remember（不是 rememberSaveable）：旋转屏不保留 Tab，保持一致
     var tab by remember { mutableStateOf(Tab.GENERATE) }
@@ -64,6 +67,7 @@ fun AppRoot(sharedText: Flow<String>) {
     // StateFlow（map + distinctUntilChanged），输入框每敲一个字不会触发根重组。
     val showResult by mainViewModel.showResult.collectAsStateWithLifecycle()
     val message by mainViewModel.message.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.ui.collectAsStateWithLifecycle()
 
     // 外部文本入口：写入输入框 + 切到「生成」页（行为与拆分前一致）
     LaunchedEffect(Unit) {
@@ -79,6 +83,14 @@ fun AppRoot(sharedText: Flow<String>) {
         message?.let {
             snackbarHostState.showSnackbar(it)
             mainViewModel.consumeMessage()
+        }
+    }
+
+    // 「检查更新」的反馈（手动检查失败 / 已是最新 / 已打开下载页）：与全局 Snackbar 共用 host
+    LaunchedEffect(updateState.message) {
+        updateState.message?.let {
+            snackbarHostState.showSnackbar(it)
+            updateViewModel.consumeMessage()
         }
     }
 
@@ -119,10 +131,23 @@ fun AppRoot(sharedText: Flow<String>) {
 
                     Tab.PERSONA -> PersonaRoute(personaViewModel = personaViewModel)
 
-                    Tab.SETTINGS -> SettingsRoute(settingsViewModel = settingsViewModel)
+                    Tab.SETTINGS -> SettingsRoute(
+                        settingsViewModel = settingsViewModel,
+                        updateViewModel = updateViewModel,
+                    )
                 }
             }
         }
+    }
+
+    // 发现新版本：全局弹窗（无论当前在哪个 Tab 都展示）
+    updateState.prompt?.let { prompt ->
+        UpdateAvailableDialog(
+            versionName = prompt.versionName,
+            currentVersion = prompt.currentVersion,
+            onUpdate = updateViewModel::openDownload,
+            onDismiss = updateViewModel::skipCurrentVersion,
+        )
     }
 }
 

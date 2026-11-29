@@ -59,6 +59,11 @@ class SettingsViewModel(
         ServiceLocator.syncPushSchedule(true)
     }
 
+    /** 2026-11-29 新增：关闭后 App 不再向 GitHub 请求版本信息。 */
+    fun setAutoCheckUpdate(value: Boolean) {
+        settings.update { it.copy(autoCheckUpdate = value) }
+    }
+
     fun previewPush(type: String = DailyPushWorker.TYPE_TIP) {
         ServiceLocator.previewPush(type)
     }
@@ -71,5 +76,7 @@ class SettingsViewModel(
         history.clear()
         personas.clear()
         settings.clearAll()
+        // 「清空全部数据」也一并清掉检查更新留下的本地状态（上次检查时间 / 已跳过版本）
+        ServiceLocator.updateStore.clear()
     }
 }

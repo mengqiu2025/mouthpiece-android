@@ -3,6 +3,7 @@ package com.mouthpiece.app.vm
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.mouthpiece.app.BuildConfig
 import com.mouthpiece.app.ServiceLocator
 
 /**
@@ -46,6 +47,22 @@ object VmFactory {
                 settings = ServiceLocator.settings,
                 history = ServiceLocator.history,
                 personas = ServiceLocator.personas,
+            )
+        }
+    }
+
+    /**
+     * 「检查更新」ViewModel（2026-11-29 新增）。
+     * 当前版本号取自 `BuildConfig.VERSION_NAME`（由 build.gradle.kts 的 versionName 生成）。
+     */
+    val update: ViewModelProvider.Factory = viewModelFactory {
+        initializer {
+            UpdateViewModel(
+                source = ServiceLocator.releaseSource,
+                store = ServiceLocator.updateStore,
+                settings = ServiceLocator.settings,
+                appContext = ServiceLocator.context(),
+                currentVersionName = BuildConfig.VERSION_NAME,
             )
         }
     }

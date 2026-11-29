@@ -8,9 +8,12 @@ import com.mouthpiece.app.data.share.ShareCardRenderer
 import com.mouthpiece.app.data.storage.HistoryStore
 import com.mouthpiece.app.data.storage.PersonaStore
 import com.mouthpiece.app.data.storage.SettingsStore
+import com.mouthpiece.app.data.storage.UpdateStore
+import com.mouthpiece.app.data.update.GitHubReleaseClient
 import com.mouthpiece.app.domain.intent.HybridIntentClassifier
 import com.mouthpiece.app.domain.intent.IntentClassifier
 import com.mouthpiece.app.domain.prompt.LocalTemplateEngine
+import com.mouthpiece.app.domain.update.ReleaseSource
 import com.mouthpiece.app.push.DailyPushWorker
 import com.mouthpiece.app.push.PushNotifier
 import com.mouthpiece.app.push.PushScheduler
@@ -65,6 +68,15 @@ object ServiceLocator {
      */
     val cardRenderer: ShareCardRenderer by lazy { ShareCardRenderer(appContext) }
 
+    /**
+     * 最新版本来源（2026-11-29 新增）：默认请求 GitHub 公开的 releases/latest。
+     * 懒加载 —— 只有真正执行检查时才创建，不占冷启动。
+     */
+    val releaseSource: ReleaseSource by lazy { GitHubReleaseClient() }
+
+    /** 「检查更新」的本地状态（上次检查时间 / 已跳过的版本 tag）。 */
+    val updateStore: UpdateStore by lazy { UpdateStore(appContext) }
+
     /** 外部文本通道：Activity 投递，MainViewModel 消费。 */
     private val sharedTextChannel = Channel<String>(Channel.BUFFERED)
     val sharedText: Flow<String> = sharedTextChannel.receiveAsFlow()
@@ -81,7 +93,7 @@ object ServiceLocator {
         repository = ReplyRepository(
             settingsProvider = { settings.settings.value },
             ai = OpenAiCompatGateway { settings.settings.value },
-            // 离线兜底的意图判断：关键词规则优先，规则未命中（CHAT）时用内置小模型补判，
+            // 离线兜底的意图判断：模型优先（置信度不足时回退关键词规则），
             // 让离线话术按「风格 × 意图」选取（详见 :core:domain/intent 与 tools/intent）。
             local = LocalTemplateEngine(intentClassifier),
         )

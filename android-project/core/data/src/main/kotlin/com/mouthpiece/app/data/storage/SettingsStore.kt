@@ -35,6 +35,7 @@ class SettingsStore(context: Context) {
         personaId = prefs.getString(KEY_PERSONA_ID, null),
         notifyEnabled = prefs.getBoolean(KEY_NOTIFY_ENABLED, false),
         notifyHour = prefs.getInt(KEY_NOTIFY_HOUR, AppSettings.DEFAULT_NOTIFY_HOUR),
+        autoCheckUpdate = prefs.getBoolean(KEY_AUTO_CHECK_UPDATE, true),
     )
 
     private fun loadQuota(): QuotaState {
@@ -65,6 +66,7 @@ class SettingsStore(context: Context) {
             .putString(KEY_PERSONA_ID, next.personaId)
             .putBoolean(KEY_NOTIFY_ENABLED, next.notifyEnabled)
             .putInt(KEY_NOTIFY_HOUR, next.notifyHour)
+            .putBoolean(KEY_AUTO_CHECK_UPDATE, next.autoCheckUpdate)
             .apply()
         _settings.value = next
     }
@@ -124,5 +126,8 @@ class SettingsStore(context: Context) {
         const val KEY_NOTIFY_ENABLED = "notify_enabled"
         const val KEY_NOTIFY_HOUR = "notify_hour"
         const val KEY_LAST_ACTIVE = "last_active_date"
+
+        /** 2026-11-29 新增：启动时自动检查更新（默认开启，可在设置关闭）。 */
+        const val KEY_AUTO_CHECK_UPDATE = "auto_check_update"
     }
 }

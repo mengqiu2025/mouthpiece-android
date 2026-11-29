@@ -15,6 +15,12 @@ data class AppSettings(
     val personaId: String? = null,
     val notifyEnabled: Boolean = false,
     val notifyHour: Int = DEFAULT_NOTIFY_HOUR,
+    /**
+     * **2026-11-29 新增**：启动时是否自动检查新版本。
+     *
+     * 关闭后 App 不会向 GitHub 发起任何请求；默认开启，可在「设置 → 关于」里关闭。
+     */
+    val autoCheckUpdate: Boolean = true,
 ) {
     /** 只有填了 API Key 才算「AI 可用」；否则全部走离线模板。 */
     val aiReady: Boolean get() = apiKey.isNotBlank()

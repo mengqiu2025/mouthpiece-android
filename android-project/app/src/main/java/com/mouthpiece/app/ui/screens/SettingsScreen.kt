@@ -75,6 +75,10 @@ import kotlinx.coroutines.delay
 fun SettingsScreen(
     settings: AppSettings,
     quota: QuotaState,
+    /** 启动时是否自动检查更新（2026-11-29 新增）。 */
+    autoCheckUpdate: Boolean,
+    /** 手动检查是否进行中（按钮置灰 + 文案变化）。 */
+    checkingUpdate: Boolean,
     onBaseUrlChange: (String) -> Unit,
     onApiKeyChange: (String) -> Unit,
     onModelChange: (String) -> Unit,
@@ -86,6 +90,8 @@ fun SettingsScreen(
     onPreviewPush: () -> Unit,
     onClearHistory: () -> Unit,
     onClearEverything: () -> Unit,
+    onAutoCheckUpdateChange: (Boolean) -> Unit,
+    onCheckUpdate: () -> Unit,
 ) {
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -347,6 +353,21 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
                 )
+                Spacer(modifier = Modifier.height(14.dp))
+                SwitchRow(
+                    title = "自动检查更新",
+                    subtitle = "启动时向 GitHub 查询公开版本信息，不携带任何输入内容",
+                    checked = autoCheckUpdate,
+                    onCheckedChange = onAutoCheckUpdateChange,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = onCheckUpdate,
+                        enabled = !checkingUpdate,
+                    ) {
+                        Text(text = if (checkingUpdate) "检查中…" else "检查更新")
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(36.dp))
