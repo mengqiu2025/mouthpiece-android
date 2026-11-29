@@ -20,25 +20,31 @@
 | --- | --- |
 | `labels.tsv` | 基础训练语料，`句子<TAB>标签`，每类约 120 条（人工构造，开发期数据） |
 | `labels-extra.tsv` | 扩充训练语料（反讽/超短句/真实语境，由 `intent-corpus-hard` 生成；`import_samples.py` 也可追加） |
+| `labels-blame.tsv` | **BLAME 专项扩充语料**：180 条 BLAME（阴阳怪气/反讽、指责抱怨、甩锅、催责、质疑能力、翻旧账、职场问责、情侣指责、家人唠叨）+ 36 条易混负例（看似指责实为 CHAT/REQUEST/QUESTION） |
+| `labels-blame-guard.tsv` | **保护性易混负例** 56 条（语气相近但非指责的 FLIRT/APOLOGY/INVITE/CHAT/REQUEST/QUESTION），防止 BLAME 扩充后把亲密/认错/提问误判成指责 |
 | `labels-eval.tsv` | 基础评估语料，每类约 25 条，与训练集互斥；**同时是单测门禁的数据源** |
 | `labels-eval-hard.tsv` | 高难度评估语料（反讽/短句，每类约 15 条，独立撰写）；单测单独设门槛 |
+| `labels-eval-blame.tsv` | **BLAME 专项留出评估集**：60 条 BLAME + 20 条易混负例（独立撰写、与训练集不重复、无 8 字片段重叠）；单测单独设门槛 |
 | `label-guide.md` | 标签定义与边界规则（标注前必读） |
 | `label-guide-hard-cases.md` | 反讽/超短句专项判定规则（V2 扩充语料） |
-| `train.py` | 特征（归一化 + 字符 uni/bi-gram 哈希）+ 多项逻辑回归 + 规则基线对比 + 5 折 CV |
+| `train.py` | 特征（归一化 + 字符 uni/bi-gram 哈希）+ 多项逻辑回归 + 规则基线对比 + 5 折 CV + 基础/高难度/合并/BLAME 专项评估 |
 | `export_kotlin.py` | 权重 int8 量化 → 生成 `IntentModelWeights.kt`（含 golden 数据）+ 量化一致性报告 |
 | `intent-hints.tsv` | 「风格 × 意图」离线话术，`styleId<TAB>INTENT<TAB>话术1<TAB>话术2` |
 | `export_hints.py` | 由 `intent-hints.tsv` 生成 `IntentHintCatalog.kt` |
 | `model.json` | 训练产物（float 权重 + 指标），用于复现/审计 |
 | `model-quantized-report.txt` | 量化后与 float 模型的一致性、逐类召回 |
-| `check_data.py` | 语料自检：格式、条数、跨文件重复/近似重复、PII 扫描、双拷贝一致性、特征管线一致性 |
+| `check_data.py` | 语料自检：格式、条数、跨文件重复/近似重复、PII 扫描、双拷贝一致性（3 份评估集）、特征管线一致性 |
 | `import_samples.py` | **作者本地真实语料导入**：脱敏（手机号/URL/邮箱/@用户/长数字）→ 去重 → 校验 → 生成 TSV 或追加到 `labels-extra.tsv`；只在本地运行、不联网 |
 | `predict.py` | 调试 CLI：逐句查看 规则 / 模型 / 混合 判断（Windows 可用 `--file` 传 UTF-8 文件） |
 
 ## 当前实测（详见 docs/08）
 
-- 语料：训练 **1190** 条（840 基础 + 350 反讽/超短句扩充）；评估 **280** 条（175 基础 + 105 高难度）；5 折 CV macro-F1 **0.7828**；
-- 评估集合并指标（float 模型）：规则 **0.3867** → 模型 **0.8090** → 模型优先混合 **0.7999**；高难度集模型 **0.7684**（规则 0.3359）；
-- Kotlin 量化后（CI 实测）：模型 **0.8020**、默认混合 **0.8060**、高难度集 **0.7576**；量化与 float 预测一致率 99.29%；
+- 语料：训练 **1462** 条（840 基础 + 350 反讽/超短句扩充 + 216 BLAME 专项 + 56 保护性负例）；
+  评估 **280** 条（175 基础 + 105 高难度）+ **80** 条 BLAME 专项留出集；5 折 CV macro-F1 **0.7944**；
+- 评估集合并指标（float 模型）：规则 **0.3867** → 模型 **0.8379**（基础 0.8521 / 高难度 0.8128）；模型优先混合 **0.8348**、规则优先残差 **0.7995**；
+- BLAME 类：合并集 F1 **0.6753 → 0.7805**（P 0.762 / R 0.800）；专项留出集 F1 **0.9391**（P 0.982 / R 0.900，易混负例误判 1/20）；
+- Kotlin 量化后（CI 实测）：合并 **0.8379**、高难度 **0.8128**、BLAME 合并 **0.7805**、BLAME 专项 **0.9391**；量化与 float 预测一致率 **100%（360/360）**；
+- 体积不变：**28,672 B int8 权重（base64 38,232 字符）**，桶数仍 4096（`--search` 对 8192 桶只多 0.0024 CV，为控制包体保留 4096）；
 - APK 影响：release **+20 KB（1.32 → 1.34 MB）**；推理微秒级、无 IO、不占冷启动。
 
 ## 复现步骤
@@ -58,12 +64,16 @@ cd android-project && ./gradlew :core:domain:test
    归一化规则、哈希常数、截断长度（512 UTF-16 code unit）一一对应。改任何一边都要同步另一边，
    `ModelIntentClassifierTest` 会用 `IntentModelWeights.GOLDEN_HASH_*` 校验。
 2. **类别顺序 = Kotlin `Intent` 枚举 ordinal**：`REQUEST=0 … CHAT=6`，不能改顺序（影响离线话术轮换）。
-3. **发布门槛**（`IntentEvaluationTest`）：模型 macro-F1 ≥ 0.75 且比规则基线高 ≥ 0.03；
+3. **发布门槛**（`IntentEvaluationTest`）：合并集模型 macro-F1 ≥ 0.80 且比规则基线高 ≥ 0.03；
+   高难度集 ≥ 0.70；**BLAME 专项**：合并集 BLAME 单类 F1 ≥ 0.74、专项留出集 F1 ≥ 0.85 且易混负例误判率 ≤ 20%；
    不达标就回滚，不要放宽门槛。
 4. **隐私**：训练语料只放人工构造/合成数据，不得把用户真实输入入库或上传；运行时不会读语料、不联网。
-5. **评估集有两份**：`labels-eval.tsv` / `labels-eval-hard.tsv` 是数据源；`android-project/core/domain/src/test/resources/intent/` 下是 CI 门禁用的拷贝。**改动评估集后必须同步拷贝**（`check_data.py` 会逐字节校验，不一致直接失败）。
-6. **包体**：权重 int8 后约 28 KB（base64 约 38 KB，buckets=4096）；如果换更大模型要重新评估 APK 体积
-   （当前 release 1.34 MB，模型与推荐 UI 带来约 +20 KB）。
+5. **评估集有三份**：`labels-eval.tsv` / `labels-eval-hard.tsv` / `labels-eval-blame.tsv` 是数据源；
+   `android-project/core/domain/src/test/resources/intent/` 下是 CI 门禁用的拷贝。
+   **改动评估集后必须同步拷贝**（`check_data.py` 会逐字节校验，不一致直接失败）。
+6. **包体**：权重 int8 后约 28 KB（base64 约 38 KB，buckets=4096）；`train.py --search` 带「体积守卫」——
+  只有更大桶数的 5 折 CV 增益在 0.015 以内时保留更小桶数，避免为极小波动让内嵌权重翻倍。
+   如果换更大模型要重新评估 APK 体积（当前 release 1.34 MB，模型与推荐 UI 带来约 +20 KB）。
 
 ## 换模型流程
 

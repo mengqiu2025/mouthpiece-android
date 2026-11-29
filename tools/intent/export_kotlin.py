@@ -17,6 +17,8 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(HERE, "model.json")
 EVAL_PATHS = [os.path.join(HERE, n) for n in ("labels-eval.tsv", "labels-eval-hard.tsv")]
+# BLAME 专项留出评估集（60 BLAME + 20 易混负例），单独报告 BLAME 单类指标
+BLAME_EVAL_PATH = os.path.join(HERE, "labels-eval-blame.tsv")
 OUT_PATH = os.path.normpath(os.path.join(
     HERE, "..", "..",
     "android-project", "core", "domain", "src", "main", "kotlin",
@@ -124,7 +126,7 @@ def main():
     report_lines = [f"buckets={buckets}  classes={classes}", f"weight_scale={scale!r}",
                     f"int8_size={len(q)} bytes  base64_size={len(base64.b64encode(bytes((x & 0xFF) for x in q)))} bytes"]
     rows = []
-    for path in EVAL_PATHS:
+    for path in EVAL_PATHS + [BLAME_EVAL_PATH]:
         if not os.path.exists(path):
             continue
         with open(path, encoding="utf-8") as f:
@@ -134,6 +136,7 @@ def main():
                     continue
                 text, label = line.split("\t")
                 rows.append((text.strip(), label.strip(), os.path.basename(path)))
+    blame_source = os.path.basename(BLAME_EVAL_PATH)
     agree = 0
     correct = 0
     per_file = {}
@@ -152,11 +155,41 @@ def main():
                         f"quantized accuracy={correct/len(rows):.4f}")
     for source, (hit, total) in sorted(per_file.items()):
         report_lines.append(f"  {source:<24} accuracy={hit/total:.4f}（{hit}/{total}）")
-    for c in CLASSES:
-        tp = sum(1 for t, l, _ in rows if l == c and predict_quantized(t)[0] == c)
-        total = sum(1 for t, l, _ in rows if l == c)
-        if total:
-            report_lines.append(f"  {c:<9} recall={tp/total:.3f} ({tp}/{total})")
+
+    def class_metrics(subset, predict):
+        """逐类 P/R/F1（只统计 gold 或 pred 至少出现过的类别）。"""
+        gold = [label for _, label, _ in subset]
+        pred = [predict(text)[0] for text, _, _ in subset]
+        out = {}
+        for c in CLASSES:
+            tp = sum(1 for g, p in zip(gold, pred) if g == c and p == c)
+            fp = sum(1 for g, p in zip(gold, pred) if g != c and p == c)
+            fn = sum(1 for g, p in zip(gold, pred) if g == c and p != c)
+            prec = tp / (tp + fp) if tp + fp else 0.0
+            rec = tp / (tp + fn) if tp + fn else 0.0
+            f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
+            if tp + fn:
+                out[c] = (prec, rec, f1)
+        return out
+
+    base_hard_rows = [r for r in rows if r[2] != blame_source]
+    if base_hard_rows:
+        report_lines.append(f"逐类（基础+高难度 {len(base_hard_rows)} 条，量化后）：")
+        for c, (prec, rec, f1) in class_metrics(base_hard_rows, predict_quantized).items():
+            report_lines.append(f"  {c:<9} P={prec:.3f} R={rec:.3f} F1={f1:.3f}")
+    blame_rows = [r for r in rows if r[2] == blame_source]
+    if blame_rows:
+        qm = class_metrics(blame_rows, predict_quantized)
+        fm = class_metrics(blame_rows, lambda t: (predict_float(t), 0.0))
+        blame_n = sum(1 for _, label, _ in blame_rows if label == "BLAME")
+        if "BLAME" in qm:
+            qp, qr, qf = qm["BLAME"]
+            report_lines.append(
+                f"BLAME 专项（n={len(blame_rows)} = BLAME {blame_n} + 易混负例 {len(blame_rows) - blame_n}）："
+                f"量化后 P={qp:.3f} R={qr:.3f} F1={qf:.3f}  accuracy={per_file[blame_source][0]/per_file[blame_source][1]:.4f}")
+        if "BLAME" in fm:
+            fp_, fr_, ff_ = fm["BLAME"]
+            report_lines.append(f"  对照 float 模型 BLAME P={fp_:.3f} R={fr_:.3f} F1={ff_:.3f}")
     golden = []
     for text in GOLDEN_HASH_SENTENCES:
         golden.append((text, features(text, buckets)))

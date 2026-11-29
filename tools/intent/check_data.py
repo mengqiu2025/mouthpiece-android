@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """语料自检（开发期工具）：格式、条数、重复/近似重复、PII、双拷贝与特征管线一致性。
 
+训练语料：labels.tsv / labels-extra.tsv / labels-blame.tsv（BLAME 专项扩充）
+         / labels-blame-guard.tsv（保护性易混负例，防止 BLAME 过判）
+评估语料：labels-eval.tsv / labels-eval-hard.tsv / labels-eval-blame.tsv（BLAME 专项留出）
+
 用法：python tools/intent/check_data.py
 退出码：0 正常；1 发现必须修复的问题（PII / 双拷贝不一致 / 未知标签等）。
 """
@@ -15,8 +19,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLASSES = ["REQUEST", "INVITE", "QUESTION", "BLAME", "APOLOGY", "FLIRT", "CHAT"]
-TRAIN_FILES = ["labels.tsv", "labels-extra.tsv"]
-EVAL_FILES = ["labels-eval.tsv", "labels-eval-hard.tsv"]
+TRAIN_FILES = ["labels.tsv", "labels-extra.tsv", "labels-blame.tsv", "labels-blame-guard.tsv"]
+EVAL_FILES = ["labels-eval.tsv", "labels-eval-hard.tsv", "labels-eval-blame.tsv"]
 TEST_RESOURCE_DIR = os.path.normpath(os.path.join(
     HERE, "..", "..", "android-project", "core", "domain", "src", "test", "resources", "intent",
 ))

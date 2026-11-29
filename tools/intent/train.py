@@ -10,7 +10,12 @@
 
 输入：
     tools/intent/labels.tsv        训练语料  text<TAB>LABEL
-    tools/intent/labels-eval.tsv   评估语料  text<TAB>LABEL
+    tools/intent/labels-extra.tsv  训练扩充语料
+    tools/intent/labels-blame.tsv  训练扩充语料（BLAME 专项：阴阳怪气/甩锅/问责/催责等 + 易混负例）
+    tools/intent/labels-blame-guard.tsv  训练扩充语料（保护性易混负例：语气相近但非指责，防止 BLAME 过判）
+    tools/intent/labels-eval.tsv   评估语料
+    tools/intent/labels-eval-hard.tsv
+    tools/intent/labels-eval-blame.tsv  BLAME 专项留出评估集（报告 BLAME 单类指标）
 
 输出：
     tools/intent/model.json        权重 + 元数据 + 评估指标
@@ -27,8 +32,10 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TRAIN_PATHS = [os.path.join(HERE, n) for n in ("labels.tsv", "labels-extra.tsv")]
+TRAIN_PATHS = [os.path.join(HERE, n) for n in
+               ("labels.tsv", "labels-extra.tsv", "labels-blame.tsv", "labels-blame-guard.tsv")]
 EVAL_PATHS = [os.path.join(HERE, n) for n in ("labels-eval.tsv", "labels-eval-hard.tsv")]
+BLAME_EVAL_PATH = os.path.join(HERE, "labels-eval-blame.tsv")
 MODEL_PATH = os.path.join(HERE, "model.json")
 
 # 顺序必须与 Kotlin 的 Intent 枚举 ordinal 一致（REQUEST=0 … CHAT=6）。
@@ -45,6 +52,10 @@ BIGRAM_ADD = 0x9E37
 
 DEFAULT_BUCKETS = 4096
 BINARY_FEATURES = True  # 去重（伯努利）；如要词频改成 False
+
+# 桶数网格搜索的“体积守卫”：更大的桶数会让内嵌权重线性变大（4096 桶 = 28,672 B）。
+# 只有当 5 折 CV macro-F1 比当前最优高出至少这个值时才接受更大桶数，避免为极小波动让包体翻倍。
+SIZE_GAIN_EPS = 0.015
 
 # 需要折叠成空格的空白字符（Kotlin IntentFeatureExtractor 必须同一集合）
 WHITESPACE = set(" \t\n\r\u00A0\u2007\u202F")
@@ -234,6 +245,37 @@ def print_report(title, gold, pred):
     return acc, f1
 
 
+def print_focus_report(title, rows, model, focus="BLAME"):
+    """单类别专项报告：评估集以 focus 类为主，同时混入易混负例，因此单类 P/R/F1 才有意义。
+
+    返回 {"model": (P,R,F1), "hybrid": (P,R,F1), "accuracy": {...}}。
+    """
+    if not rows:
+        return None
+    gold = [l for _, l in rows]
+    model_pred = [model.predict(t)[0] for t, _ in rows]
+    hybrid_pred = [hybrid_classify(t, model) for t, _ in rows]
+
+    def stats(pred):
+        tp = sum(1 for g, p in zip(gold, pred) if g == focus and p == focus)
+        fp = sum(1 for g, p in zip(gold, pred) if g != focus and p == focus)
+        fn = sum(1 for g, p in zip(gold, pred) if g == focus and p != focus)
+        prec = tp / (tp + fp) if tp + fp else 0.0
+        rec = tp / (tp + fn) if tp + fn else 0.0
+        f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
+        acc = sum(1 for g, p in zip(gold, pred) if g == p) / len(rows)
+        return prec, rec, f1, acc
+
+    model_p, model_r, model_f1, model_acc = stats(model_pred)
+    hyb_p, hyb_r, hyb_f1, hyb_acc = stats(hybrid_pred)
+    print(f"\n== {title}（n={len(rows)}，{focus}="
+          f"{sum(1 for l in gold if l == focus)} + 易混负例={sum(1 for l in gold if l != focus)}） ==")
+    print(f"  模型   {focus} P={model_p:.3f} R={model_r:.3f} F1={model_f1:.3f}  整体 accuracy={model_acc:.4f}")
+    print(f"  混合   {focus} P={hyb_p:.3f} R={hyb_r:.3f} F1={hyb_f1:.3f}  整体 accuracy={hyb_acc:.4f}")
+    return {"model": (model_p, model_r, model_f1, model_acc),
+            "hybrid": (hyb_p, hyb_r, hyb_f1, hyb_acc)}
+
+
 # ---------------------------------------------------------------------------
 # 数据读取
 # ---------------------------------------------------------------------------
@@ -306,10 +348,13 @@ def main():
     eval_hard_path = os.path.join(HERE, "labels-eval-hard.tsv")
     eval_base_rows = load(eval_base_path) if os.path.exists(eval_base_path) else []
     eval_hard_rows = load(eval_hard_path) if os.path.exists(eval_hard_path) else []
-    print(f"训练集 {len(train_rows)} 条（{train_counts}）；评估集 {len(eval_rows)} 条（{eval_counts}）")
+    blame_eval_rows = load(BLAME_EVAL_PATH) if os.path.exists(BLAME_EVAL_PATH) else []
+    print(f"训练集 {len(train_rows)} 条（{train_counts}）；评估集 {len(eval_rows)} 条（{eval_counts}）"
+          f"；BLAME 专项评估集 {len(blame_eval_rows)} 条")
     for c in CLASSES:
         print(f"  {c}: train={sum(1 for _, l in train_rows if l == c)}"
-              f" eval={sum(1 for _, l in eval_rows if l == c)}")
+              f" eval={sum(1 for _, l in eval_rows if l == c)}"
+              f" blame_eval={sum(1 for _, l in blame_eval_rows if l == c)}")
 
     # 规则基线
     gold_train = [l for _, l in train_rows]
@@ -326,7 +371,7 @@ def main():
     # 桶数选择（可选网格：按训练集 5 折 macro-F1）
     buckets = args.buckets
     if args.search:
-        best = None
+        candidates = []
         for n in (2048, 4096, 8192):
             scores = []
             for fold in range(5):
@@ -338,10 +383,13 @@ def main():
                 scores.append(f1)
             mean_f1 = sum(scores) / len(scores)
             print(f"[search] buckets={n} cv-macro-F1={mean_f1:.4f} folds={['%.3f' % s for s in scores]}")
-            if best is None or mean_f1 > best[1]:
-                best = (n, mean_f1)
-        buckets = best[0]
-        print(f"[search] 选择 buckets={buckets}（cv macro-F1={best[1]:.4f}）")
+            candidates.append((n, mean_f1))
+        # 体积守卫：权重体积 ∝ 桶数。选「CV 与最优差距 < SIZE_GAIN_EPS 的最小桶数」，
+        # 避免为极小 CV 波动让内嵌权重翻倍（4096 桶 = 28,672 B，8192 桶 = 57,344 B）。
+        best_score = max(score for _, score in candidates)
+        buckets = min(n for n, score in candidates if score >= best_score - SIZE_GAIN_EPS)
+        print(f"[search] 选择 buckets={buckets}（最优 CV={best_score:.4f}；"
+              f"允许 {SIZE_GAIN_EPS} 的 CV 差距换取更小体积）")
 
     # 5 折交叉验证（最终配置）
     cv_scores = []
@@ -380,6 +428,9 @@ def main():
         if eval_hard_rows:
             reports["hard"] = report_set("高难度评估集", eval_hard_rows)
         reports["all"] = report_set("合并评估集", eval_rows)
+    # BLAME 专项留出集：只报告 BLAME 单类的 P/R/F1 + 整体 accuracy（含易混负例）
+    blame_report = print_focus_report("BLAME 专项评估集", blame_eval_rows, model) if blame_eval_rows else None
+    if eval_rows:
         print("\n== 汇总（accuracy / macro-F1） ==")
         for set_name, rep in reports.items():
             if rep is None:
@@ -387,9 +438,13 @@ def main():
             r, m, h, mf = rep
             print(f"  [{set_name}] 规则 {r[0]:.4f}/{r[1]:.4f}  模型 {m[0]:.4f}/{m[1]:.4f}  "
                   f"默认混合 {h[0]:.4f}/{h[1]:.4f}  模型优先 {mf[0]:.4f}/{mf[1]:.4f}")
+        if blame_report:
+            bp, bh = blame_report["model"], blame_report["hybrid"]
+            print(f"  [blame] 模型 BLAME F1={bp[2]:.4f}（P={bp[0]:.4f} R={bp[1]:.4f}，整体 acc={bp[3]:.4f}）"
+                  f"  默认混合 BLAME F1={bh[2]:.4f}（整体 acc={bh[3]:.4f}）")
 
     payload = {
-        "version": "v1",
+        "version": "v2",
         "buckets": buckets,
         "classes": CLASSES,
         "feature_spec": {
@@ -405,7 +460,15 @@ def main():
         "weights": model.w,
         "bias": model.b,
         "cv_macro_f1": sum(cv_scores) / 5,
-        "data_counts": {"train": len(train_rows), "eval": len(eval_rows)},
+        "data_counts": {"train": len(train_rows), "eval": len(eval_rows),
+                        "blame_eval": len(blame_eval_rows)},
+        "blame_eval": None if not blame_report else {
+            "n": len(blame_eval_rows),
+            "blame_samples": sum(1 for _, l in blame_eval_rows if l == "BLAME"),
+            "model_blame_f1": blame_report["model"][2],
+            "model_accuracy": blame_report["model"][3],
+            "hybrid_blame_f1": blame_report["hybrid"][2],
+        },
         "hybrid_suggestion": {
             "strategy": "RULES_FIRST_RESIDUAL",
             "threshold": 0.30,
