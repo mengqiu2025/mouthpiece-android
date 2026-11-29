@@ -14,11 +14,11 @@ object AppInfo {
     const val CHANNEL: String = "内测版"
 
     /** 设置页「关于」展示的版本标签。 */
-    val versionLabel: String get() = "内测版 v0.1.6"
+    val versionLabel: String get() = "内测版 v0.1.7"
 
     /** 构建号，与 versionCode 对应。 */
-    val buildNumber: Int get() = 6
+    val buildNumber: Int get() = 7
 
     /** 形如 `v0.1.6 (6)`。 */
-    val versionWithBuild: String get() = "v0.1.6 ($buildNumber)"
+    val versionWithBuild: String get() = "v0.1.7 ($buildNumber)"
 }

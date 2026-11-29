@@ -11,9 +11,9 @@
 
 Android · Kotlin + Jetpack Compose · 单 Activity · 无账号 / 无广告 / 无遥测
 
-**当前状态**：v0.1.6（versionCode 6）· Android 8.0+ · 2026-11-29 发版（版本更新提示 + BLAME 意图模型优化）
+**当前状态**：v0.1.7（versionCode 7）· Android 8.0+ · 2026-11-29 发版（版本更新提示 + BLAME 意图模型优化）
 
-📦 **安装包下载**：[Releases · v0.1.6](https://github.com/mengqiu2025/mouthpiece-android/releases/latest)（release 签名版，约 1.34 MB；原始 v0.1.4 用户需先卸载再装）
+📦 **安装包下载**：[Releases · v0.1.7](https://github.com/mengqiu2025/mouthpiece-android/releases/latest)（release 签名版，约 1.34 MB；原始 v0.1.4 用户需先卸载再装）
 
 | 生成页：意图标签 + 风格推荐 | 结果页：多条回复可直接用 | 历史页：搜索与收藏 |
 | :---: | :---: | :---: |
@@ -212,14 +212,14 @@ python tools/intent/predict.py "呵呵"     # 单句调试：规则 / 模型 / �
 
 ### 当前构建产物
 
-| 产物 | 体积 | SHA-256（本次本地构建，v0.1.6） |
+| 产物 | 体积 | SHA-256（本次本地构建，v0.1.7） |
 | --- | --- | --- |
 | `app-debug.apk`（debug 签名，可安装） | 10.41 MB | `00BCDF5E085CB0C84DEFD01F2BF1D00D1D01F6192A0D61AAE70C3E41C6CB350A` |
-| `app-release.apk`（R8 + 本地 release 签名） | 1.34 MB | `B8F63C737ED4841CEF2C34A0A5AD8545AAC37ABF428DE6AA9680334A783AA36B` |
+| `app-release.apk`（R8 + 本地 release 签名） | 1.34 MB | `86C6D3BDCC7746EC9D061AD894C4474B331FFF962BF7D09AC5DD254BF565E9F9` |
 
 > 签名密钥与 `keystore.properties` 都不入库：未配置签名时 `:app:assembleRelease` 输出 `app-release-unsigned.apk`，配置后输出可直接安装的 `app-release.apk`。
 
-包信息经 `aapt2` 校验：`com.mouthpiece.app`、versionCode 6、versionName 0.1.6、minSdk 26、targetSdk 36、label 嘴替、可启动 `MainActivity`。构建产物受打包元数据影响，重复构建的 SHA-256 可能不同。
+包信息经 `aapt2` 校验：`com.mouthpiece.app`、versionCode 7、versionName 0.1.7、minSdk 26、targetSdk 36、label 嘴替、可启动 `MainActivity`。构建产物受打包元数据影响，重复构建的 SHA-256 可能不同。
 
 **冻结基线**（为保持与原始发布版一致，不随意修改）：包名 / minSdk / targetSdk / compileSdk / 全部中文文案 / 数据格式；版本号自 0.1.6 起按发版节奏独立递增（原始发布包为 0.1.4 / versionCode 5）；离线意图模型不引入新的运行时依赖。
 
