@@ -214,7 +214,7 @@ python tools/intent/predict.py "呵呵"     # 单句调试：规则 / 模型 / �
 
 | 产物 | 体积 | SHA-256（本次本地构建，v0.1.7） |
 | --- | --- | --- |
-| `app-debug.apk`（debug 签名，可安装） | 10.41 MB | `00BCDF5E085CB0C84DEFD01F2BF1D00D1D01F6192A0D61AAE70C3E41C6CB350A` |
+| `app-debug.apk`（debug 签名，可安装） | 10.44 MB | `D3A97F73FF8ABC2C540AA3DB1EE92EC47CFC9DAA0795AECA4BA98B73588FA8B3` |
 | `app-release.apk`（R8 + 本地 release 签名） | 1.34 MB | `86C6D3BDCC7746EC9D061AD894C4474B331FFF962BF7D09AC5DD254BF565E9F9` |
 
 > 签名密钥与 `keystore.properties` 都不入库：未配置签名时 `:app:assembleRelease` 输出 `app-release-unsigned.apk`，配置后输出可直接安装的 `app-release.apk`。
