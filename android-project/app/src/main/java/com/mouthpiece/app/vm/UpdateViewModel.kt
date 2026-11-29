@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mouthpiece.app.data.storage.SettingsStore
 import com.mouthpiece.app.data.storage.UpdateStore
+import com.mouthpiece.app.domain.update.AppVersion
 import com.mouthpiece.app.domain.update.ReleaseCheckResult
 import com.mouthpiece.app.domain.update.ReleaseInfo
 import com.mouthpiece.app.domain.update.ReleaseSource
@@ -135,7 +136,7 @@ class UpdateViewModel(
                         if (prompt != null) {
                             _ui.update { it.copy(prompt = prompt) }
                         } else if (notifyUser) {
-                            _ui.update { it.copy(message = "已是最新版本") }
+                            _ui.update { it.copy(message = manualCheckMessage(result.release)) }
                         }
                     }
 
@@ -164,5 +165,22 @@ class UpdateViewModel(
             releaseUrl = release.releaseUrl,
             downloadUrl = release.downloadUrl,
         )
+    }
+
+    /**
+     * 手动检查的反馈文案。
+     *
+     * 注意要区分「确实没有新版本」与「有新版本但用户已选择以后再说」：后者不能提示
+     * 「已是最新版本」，否则用户会以为检查没生效。
+     */
+    private fun manualCheckMessage(release: ReleaseInfo): String {
+        val current = AppVersion.parse(currentVersionName)
+        val remote = AppVersion.parse(release.versionName) ?: AppVersion.parse(release.tag)
+        val newer = current != null && remote != null && remote > current
+        return if (newer && store.skippedTag() == release.tag) {
+            "已忽略 v${UpdatePolicy.displayVersion(release)} 的更新提示，下个版本发布时会再次提醒"
+        } else {
+            "已是最新版本"
+        }
     }
 }
