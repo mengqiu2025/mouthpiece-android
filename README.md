@@ -11,9 +11,9 @@
 
 Android · Kotlin + Jetpack Compose · 单 Activity · 无账号 / 无广告 / 无遥测
 
-**当前状态**：v0.1.7（versionCode 7）· Android 8.0+ · 2026-11-29 发版（版本更新提示 + BLAME 意图模型优化）
+**当前状态**：v0.2.0（versionCode 8）· Android 8.0+ · 2026-12-06 发版（液态玻璃 UI + 交互过渡/按压反馈优化）
 
-📦 **安装包下载**：[Releases · v0.1.7](https://github.com/mengqiu2025/mouthpiece-android/releases/latest)（release 签名版，约 1.34 MB；原始 v0.1.4 用户需先卸载再装）
+📦 **安装包下载**：[Releases · v0.2.0](https://github.com/mengqiu2025/mouthpiece-android/releases/latest)（release 签名版，约 1.40 MB；原始 v0.1.4 用户需先卸载再装）
 
 | 生成页：意图标签 + 风格推荐 | 结果页：多条回复可直接用 | 历史页：搜索与收藏 |
 | :---: | :---: | :---: |
@@ -59,6 +59,19 @@ Android · Kotlin + Jetpack Compose · 单 Activity · 无账号 / 无广告 / �
 - 免费额度 **10 次/天**（跨天自动重置），本地 Pro 开关解除限制（**支付逻辑未实现**）。
 - 系统分享 / 选中文本菜单可直接把外部文字灌进输入框；个性化对象档案（人设）可按对象保存。
 - **版本更新提醒（2026-11-29）**：启动时自动检查 GitHub 上的新版本（可在「设置 → 关于」关闭），发现有更新时弹窗提示「立即更新 / 以后再说」；选择跳过只对**当前版本**生效，下个版本发布时会再次提示。
+
+### 界面与视觉（2026-12-06 UI 改版 v4：液态玻璃 + 大圆角）
+
+- 按 Apple HIG 设计的「**Quiet Conversation · 安静的对话工具**」，叠加 Liquid Glass /
+  毛玻璃质感：页面底是三团模糊环境色斑，功能层使用半透明玻璃面 + 高光边 + 内高光；
+  正文 17sp、可点目标 ≥44dp、正文对比度 ≥4.5:1（值见 [DESIGN.md](DESIGN.md)）。
+- 圆角整体加大：分组卡片 28dp、Sheet 顶部 36dp、按钮 26dp、分段选中块 16dp、气泡 24dp；
+  Tab 栏与底部主操作条改为**悬浮玻璃胶囊**，返回按钮为 44dp 玻璃圆钮。
+- 结果页是 iMessage 式对话线程：对方灰色气泡 + 推荐/候选橙色气泡（推荐只标第一条）；
+  首页把风格/对象收进玻璃 Sheet（Cancel/Done），设置页是 iOS Settings 分组。
+- Android 没有系统级实时模糊：用「模糊光斑 + 半透明功能层 + 高光边」实现毛玻璃观感；
+  Sheet 用不透明分组底，保证背后文字不透出、正文清晰。
+- 完整设计契约（令牌表、组件规范、逐屏布局、文案与可访问性规则）见 [DESIGN.md](DESIGN.md)。
 
 ## 快速开始
 
@@ -212,14 +225,14 @@ python tools/intent/predict.py "呵呵"     # 单句调试：规则 / 模型 / �
 
 ### 当前构建产物
 
-| 产物 | 体积 | SHA-256（本次本地构建，v0.1.7） |
+| 产物 | 体积 | SHA-256（本次本地构建，v0.2.0） |
 | --- | --- | --- |
-| `app-debug.apk`（debug 签名，可安装） | 10.44 MB | `D3A97F73FF8ABC2C540AA3DB1EE92EC47CFC9DAA0795AECA4BA98B73588FA8B3` |
-| `app-release.apk`（R8 + 本地 release 签名） | 1.34 MB | `86C6D3BDCC7746EC9D061AD894C4474B331FFF962BF7D09AC5DD254BF565E9F9` |
+| `app-debug.apk`（debug 签名，可安装） | 17.25 MB | `63BC5FF409FFF18EFDF537E2FAA121B72EB0D46251F94683DDAA5167A32B7409` |
+| `app-release.apk`（R8 + 本地 release 签名） | 1.40 MB | `13A0CE74C1F8E7D4E0770FBD5371296F3090953BAA2E8E290A6384FD6D124494` |
 
 > 签名密钥与 `keystore.properties` 都不入库：未配置签名时 `:app:assembleRelease` 输出 `app-release-unsigned.apk`，配置后输出可直接安装的 `app-release.apk`。
 
-包信息经 `aapt2` 校验：`com.mouthpiece.app`、versionCode 7、versionName 0.1.7、minSdk 26、targetSdk 36、label 嘴替、可启动 `MainActivity`。构建产物受打包元数据影响，重复构建的 SHA-256 可能不同。
+包信息经 `aapt2` 校验：`com.mouthpiece.app`、versionCode 8、versionName 0.2.0、minSdk 26、targetSdk 36、label 嘴替、可启动 `MainActivity`。构建产物受打包元数据影响，重复构建的 SHA-256 可能不同。
 
 **冻结基线**（为保持与原始发布版一致，不随意修改）：包名 / minSdk / targetSdk / compileSdk / 全部中文文案 / 数据格式；版本号自 0.1.6 起按发版节奏独立递增（原始发布包为 0.1.4 / versionCode 5）；离线意图模型不引入新的运行时依赖。
 
@@ -246,6 +259,7 @@ python tools/intent/predict.py "呵呵"     # 单句调试：规则 / 模型 / �
 | 文档 | 内容 |
 | --- | --- |
 | [改进计划.md](改进计划.md) | 工程化改进的执行计划、里程碑与验收记录 |
+| [DESIGN.md](DESIGN.md) | 界面视觉契约 v4（液态玻璃 + 大圆角）：令牌、组件、逐屏布局、文案与可访问性规则 |
 | [docs/01-架构与模块.md](docs/01-架构与模块.md) | 原始 App 的架构、模块与状态管理 |
 | [docs/02-数据模型与持久化.md](docs/02-数据模型与持久化.md) | 数据模型、SharedPreferences 键名、历史文件格式 |
 | [docs/03-AI网关与提示词.md](docs/03-AI网关与提示词.md) | AI 网关协议、提示词模板、错误处理 |

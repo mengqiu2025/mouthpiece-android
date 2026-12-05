@@ -1,22 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 启动图标前景：白色对话气泡 + 三点（与产品内品牌标一致）。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="108dp"
     android:width="108dp"
+    android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M40,30 h28 a14,14 0 0 1 14,14 v12 a14,14 0 0 1 -14,14 h-28 a14,14 0 0 1 -14,-14 v-12 a14,14 0 0 1 14,-14 z"/>
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,34 h20 a9,9 0 0 1 9,9 v12 a9,9 0 0 1 -9,9 h-15 l-9,9 v-9 h-5 a9,9 0 0 1 -9,-9 v-12 a9,9 0 0 1 9,-9 z" />
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M38,68 L38,84 L54,68 Z"/>
+        android:fillColor="#FF5A2B"
+        android:pathData="M45,49 m-2.8,0 a2.8,2.8 0 1,1 5.6,0 a2.8,2.8 0 1,1 -5.6,0" />
     <path
-        android:fillColor="#6c4cf1"
-        android:pathData="M42,45.5 a4.5,4.5 0 1 1 0,9 a4.5,4.5 0 1 1 0,-9 z"/>
+        android:fillColor="#FF5A2B"
+        android:pathData="M54,49 m-2.8,0 a2.8,2.8 0 1,1 5.6,0 a2.8,2.8 0 1,1 -5.6,0" />
     <path
-        android:fillColor="#6c4cf1"
-        android:pathData="M54,45.5 a4.5,4.5 0 1 1 0,9 a4.5,4.5 0 1 1 0,-9 z"/>
-    <path
-        android:fillColor="#6c4cf1"
-        android:pathData="M66,45.5 a4.5,4.5 0 1 1 0,9 a4.5,4.5 0 1 1 0,-9 z"/>
+        android:fillColor="#FF5A2B"
+        android:pathData="M63,49 m-2.8,0 a2.8,2.8 0 1,1 5.6,0 a2.8,2.8 0 1,1 -5.6,0" />
 </vector>

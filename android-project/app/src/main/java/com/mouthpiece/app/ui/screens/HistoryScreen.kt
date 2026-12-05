@@ -1,28 +1,16 @@
 package com.mouthpiece.app.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,36 +18,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mouthpiece.app.model.HistoryItem
-import com.mouthpiece.app.ui.components.AppHeader
-import com.mouthpiece.app.ui.components.ConfirmDialog
-import com.mouthpiece.app.ui.components.EmptyState
-import com.mouthpiece.app.ui.components.FavoriteMark
-import com.mouthpiece.app.ui.components.PillToggle
-import com.mouthpiece.app.ui.components.TagPill
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import com.mouthpiece.app.ui.components.base.MpDialog
+import com.mouthpiece.app.ui.components.base.MpEmptyState
+import com.mouthpiece.app.ui.components.base.MpGroupCard
+import com.mouthpiece.app.ui.components.base.MpHairline
+import com.mouthpiece.app.ui.components.base.MpLargeTitleHeader
+import com.mouthpiece.app.ui.components.base.MpSearchField
+import com.mouthpiece.app.ui.components.base.MpSectionHeader
+import com.mouthpiece.app.ui.components.base.MpSegmented
+import com.mouthpiece.app.ui.components.base.MpTopBarAction
+import com.mouthpiece.app.ui.components.history.HistoryGrouping
+import com.mouthpiece.app.ui.components.history.HistoryRow
+import com.mouthpiece.app.ui.theme.MpSpace
+import com.mouthpiece.app.ui.theme.MpTheme
+import com.mouthpiece.app.ui.theme.MpType
 
 /**
- * 历史页。
+ * 历史页（DESIGN.md v3 §6.3）。
  *
- * 忠实还原自 `source/com/mouthpiece/app/ui/screens/HistoryScreenKt.java`：
- * - 顶部 [AppHeader] + 「清空全部」动作（仅在列表非空时出现，点击弹二次确认 [ConfirmDialog]）；
- * - 搜索框（label「搜索原话或回复」）+ 「只看收藏」[PillToggle]；列表为空时右侧补「暂无记录」[TagPill]；
- * - 空态 [EmptyState]；列表为 [LazyColumn]，条目是 [HistoryCard]；
- * - 条目点「再次生成同款」回调 [onReuse]。
+ * 版式：
+ * `MpLargeTitleHeader("历史", 右侧「清空」)` → 搜索栏 → 「全部 / 只看收藏」分段控件 →
+ * 按天分组的分组列表（`MpSectionHeader` + `MpGroupCard` + `HistoryRow`）。
  *
- * 过滤逻辑不在这里：VM 已按「只看收藏 → 关键词（原话或回复，忽略大小写）」过滤后下发。
- * 时间格式沿用原实现：`MM-dd HH:mm`，系统默认时区。
+ * 行为全部沿用旧实现：
+ * - 搜索是受控的（词在 `HistoryViewModel`，本页只回传输入）；
+ * - 分段控件映射现有 `onlyFavorite` 与 `toggleOnlyFavorite` 回调：
+ *   点「只看收藏」时若当前不是只看收藏才切换，点「全部」时若当前是只看收藏才切换；
+ * - 「清空」只在有记录时出现，点击弹破坏性 `MpDialog` 二次确认；
+ * - 收藏 / 删除 / 「再用一次」分别回传 `onToggleFavorite / onDelete / onReuse`；
+ *   删除前必须经过 `MpDialog` 确认，确认后才真正调用 `onDelete`；
+ * - 按天分组只做视觉分组（[HistoryGrouping]），不改变列表顺序。
+ *
+ * 时间格式沿用旧实现：`MM-dd HH:mm`，系统默认时区。
  */
-private val historyTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
-
-private fun formatHistoryTime(millis: Long): String =
-    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(historyTimeFormatter)
-
 @Composable
 fun HistoryScreen(
     items: List<HistoryItem>,
@@ -72,153 +65,131 @@ fun HistoryScreen(
     onClear: () -> Unit,
     onReuse: (HistoryItem) -> Unit,
 ) {
+    val colors = MpTheme.colors
     var confirmClear by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<HistoryItem?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AppHeader(
+        MpLargeTitleHeader(
             title = "历史",
-            subtitle = "共 ${items.size} 条",
-            actions = {
+            trailing = {
+                // 与旧实现一致：列表（含筛选后）为空时不显示「清空」
                 if (items.isNotEmpty()) {
-                    TextButton(onClick = { confirmClear = true }) {
-                        Text(text = "清空全部")
-                    }
+                    MpTopBarAction(
+                        text = "清空",
+                        tint = colors.danger,
+                        onClick = { confirmClear = true },
+                    )
                 }
             },
         )
 
-        if (confirmClear) {
-            ConfirmDialog(
-                title = "清空全部历史？",
-                message = "将删除本机保存的全部历史记录，且无法恢复（不受当前搜索 / 只看收藏筛选影响）。",
-                onConfirm = onClear,
-                onDismiss = { confirmClear = false },
-            )
-        }
-
-        OutlinedTextField(
+        MpSearchField(
             value = query,
             onValueChange = onQueryChange,
-            modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .fillMaxWidth(),
-            label = { Text(text = "搜索原话或回复") },
-            singleLine = true,
-            shape = RoundedCornerShape(18.dp),
+            placeholder = "搜索",
+            modifier = Modifier.padding(horizontal = MpSpace.screenH),
         )
 
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PillToggle(
-                text = "只看收藏",
-                selected = onlyFavorite,
-                onClick = onToggleFavoriteFilter,
-            )
-            if (items.isEmpty()) {
-                TagPill(
-                    text = "暂无记录",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        MpSegmented(
+            options = listOf("全部", "只看收藏"),
+            selectedIndex = if (onlyFavorite) 1 else 0,
+            onSelect = { index ->
+                // 只在需要切换时调用 toggle，保证与原有布尔回调语义一致
+                when {
+                    index == 1 && !onlyFavorite -> onToggleFavoriteFilter()
+                    index == 0 && onlyFavorite -> onToggleFavoriteFilter()
+                }
+            },
+            modifier = Modifier.padding(horizontal = MpSpace.screenH, vertical = MpSpace.sm),
+        )
 
         if (items.isEmpty()) {
-            EmptyState(
-                title = "还没有记录",
-                subtitle = "复制、收藏或分享一条回复后，会自动沉淀到这里",
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 20.dp,
-                    top = 0.dp,
-                    end = 20.dp,
-                    bottom = 32.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
             ) {
-                items(items = items, key = { it.id }) { item ->
-                    HistoryCard(
-                        item = item,
-                        onToggleFavorite = { onToggleFavorite(item.id) },
-                        onDelete = { onDelete(item.id) },
-                        onReuse = { onReuse(item) },
+                if (query.isNotBlank()) {
+                    MpEmptyState(
+                        icon = Icons.Outlined.Search,
+                        title = "没有找到",
                     )
+                } else {
+                    MpEmptyState(
+                        icon = Icons.Outlined.History,
+                        title = "还没有记录",
+                    )
+                }
+            }
+        } else {
+            val groups = remember(items) { HistoryGrouping.group(items) }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(bottom = MpSpace.xxl),
+            ) {
+                groups.forEachIndexed { groupIndex, group ->
+                    // 同一日期可能在列表里出现多组（顺序以 VM 为准），key 里带上组序号避免重复
+                    item(key = "day-$groupIndex-${group.date}") {
+                        MpSectionHeader(
+                            text = HistoryGrouping.dayLabel(group.date),
+                            trailing = {
+                                Text(
+                                    text = "${group.count} 条",
+                                    color = colors.ink2,
+                                    style = MpType.caption,
+                                    maxLines = 1,
+                                )
+                            },
+                        )
+                    }
+                    item(key = "group-$groupIndex-${group.date}") {
+                        MpGroupCard(modifier = Modifier.padding(horizontal = MpSpace.screenH)) {
+                            group.items.forEachIndexed { rowIndex, item ->
+                                if (rowIndex > 0) {
+                                    MpHairline(startPadding = 16.dp)
+                                }
+                                HistoryRow(
+                                    item = item,
+                                    onToggleFavorite = { onToggleFavorite(item.id) },
+                                    onDelete = { pendingDelete = item },
+                                    onReuse = { onReuse(item) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-}
 
-/**
- * 历史条目卡。
- *
- * 结构照反编译的 `HistoryCard`：ElevatedCard(20.dp 圆角、surface 底色) 内 18.dp 内边距：
- * 顶行 = 风格 TagPill + 时间 + 收藏按钮 + 删除按钮；随后原话（labelSmall，最多 2 行省略）、回复
- * （bodyLarge）；底部右对齐「再次生成同款」。
- */
-@Composable
-private fun HistoryCard(
-    item: HistoryItem,
-    onToggleFavorite: () -> Unit,
-    onDelete: () -> Unit,
-    onReuse: () -> Unit,
-) {
-    // 时间格式化只在条目（createdAt）变化时执行一次，避免每次重组都新建 Instant/格式化
-    val timeText = remember(item.createdAt) { formatHistoryTime(item.createdAt) }
+    if (confirmClear) {
+        MpDialog(
+            title = "清空全部历史？",
+            confirmText = "确认清除",
+            destructive = true,
+            onConfirm = {
+                onClear()
+                confirmClear = false
+            },
+            onDismiss = { confirmClear = false },
+        )
+    }
 
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TagPill(text = item.styleName)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = timeText,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                IconButton(onClick = onToggleFavorite) {
-                    FavoriteMark(active = item.favorite)
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "删除",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Text(
-                text = item.incoming,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = item.reply,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            TextButton(
-                onClick = onReuse,
-                modifier = Modifier.align(Alignment.End),
-            ) {
-                Text(text = "再次生成同款")
-            }
-        }
+    val deleteTarget = pendingDelete
+    if (deleteTarget != null) {
+        MpDialog(
+            title = "删除这条记录？",
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = {
+                onDelete(deleteTarget.id)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
+        )
     }
 }

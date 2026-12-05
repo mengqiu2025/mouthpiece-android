@@ -193,7 +193,7 @@ cd android-project
 | app 单测 | `:app:testDebugUnitTest` | 通过，7 个测试类 / **49 用例** |
 | Android Lint | `:app:lintDebug` | **0 errors / 3 warnings**（均为有意保留） |
 | release 构建 | `:app:assembleRelease` | 成功，R8 后 **1.34 MB**（配置 `keystore.properties` 时输出可直接安装的 `app-release.apk`，否则为未签名包） |
-| 包信息 | `aapt2 dump badging` | 包名 / minSdk / targetSdk / label / launchable 与原包一致；versionName / versionCode 按发版需要升到 `0.1.7` / `7` |
+| 包信息 | `aapt2 dump badging` | 包名 / minSdk / targetSdk / label / launchable 与原包一致；versionName / versionCode 按发版需要升到 `0.2.0` / `8` |
 
 ---
 

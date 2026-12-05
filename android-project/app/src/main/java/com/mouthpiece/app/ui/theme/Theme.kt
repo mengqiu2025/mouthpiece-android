@@ -1,40 +1,38 @@
 package com.mouthpiece.app.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 
 /**
- * 应用主题。
+ * 应用主题（见 DESIGN.md §2）。
  *
- * 忠实还原自 `source/com/mouthpiece/app/ui/theme/ThemeKt.java`：
- * - [darkTheme] 默认跟随系统；
- * - [dynamicColor] 默认 **false**（原项目没有开启 Material You）；
- * - 开启后在 API 31+ 用动态取色，低版本自动回退固定方案。
+ * - 跟随系统亮暗，不提供 App 内切换；
+ * - 不启用 Material You 动态取色：橙 + 墨的中性画布是产品视觉契约；
+ * - 产品令牌通过 [LocalMpColors] 下发，Material 槽位由 [LightScheme] / [DarkScheme] 映射。
  */
 @Composable
 fun MouthpieceTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkScheme
-        else -> LightScheme
+    val colors = if (darkTheme) DarkMpColors else LightMpColors
+    CompositionLocalProvider(LocalMpColors provides colors) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkScheme else LightScheme,
+            typography = MouthpieceTypography,
+            shapes = MpShapes,
+            content = content,
+        )
     }
+}
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = MouthpieceTypography,
-        content = content,
-    )
+/** 主题访问入口：`MpTheme.colors.surface`、`MpTheme.colors.accent` 等。 */
+object MpTheme {
+    val colors: MpColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalMpColors.current
 }

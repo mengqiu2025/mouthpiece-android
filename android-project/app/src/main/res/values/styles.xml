@@ -2,11 +2,11 @@
 <!--
   应用主题。界面全部由 Compose 绘制，这里只提供窗口级属性：
   - 透明状态栏 / 导航栏（配合 EdgeToEdge）
-  - 亮色窗口背景；暗色变体见 values-night/styles.xml
+  - 浅色窗口背景 = 页面画布 #F4F5F7；暗色变体见 values-night/styles.xml
 -->
 <resources>
     <style name="Theme.Mouthpiece" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">#F4F5F7</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>

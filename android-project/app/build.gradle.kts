@@ -17,8 +17,8 @@ android {
         applicationId = "com.mouthpiece.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.1.7"
+        versionCode = 8
+        versionName = "0.2.0"
     }
 
     // ---- release 签名骨架 ----
@@ -153,6 +153,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.core)
+    implementation(libs.compose.material.icons.extended)
 
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.compose.ui.tooling.preview)
