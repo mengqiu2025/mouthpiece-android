@@ -17,8 +17,8 @@ android {
         applicationId = "com.mouthpiece.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.2.0"
+        versionCode = 9
+        versionName = "0.3.0"
     }
 
     // ---- release 签名骨架 ----
