@@ -127,7 +127,7 @@ fun PersonaSheet(
         MpTextField(
             value = taboo,
             onValueChange = { taboo = it.take(TABOO_MAX_LENGTH) },
-            label = "禁忌词（可选）",
+            label = "禁忌词",
             singleLine = true,
         )
         if (editing) {

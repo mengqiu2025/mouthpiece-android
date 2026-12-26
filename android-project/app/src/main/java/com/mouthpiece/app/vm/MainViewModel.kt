@@ -15,6 +15,9 @@ import com.mouthpiece.app.domain.intent.Intent
 import com.mouthpiece.app.domain.intent.IntentClassifier
 import com.mouthpiece.app.domain.recommend.StyleRecommender
 import com.mouthpiece.app.domain.safety.SafetyFilter
+import com.mouthpiece.app.domain.style.StyleCatalog
+import com.mouthpiece.app.model.HistoryItem
+import com.mouthpiece.app.model.CommunicationGoal
 import com.mouthpiece.app.model.Reply
 import com.mouthpiece.app.model.ReplyKey
 import com.mouthpiece.app.model.Scene
@@ -155,6 +158,16 @@ class MainViewModel(
         _ui.update { it.copy(strength = value.coerceIn(1, 5)) }
     }
 
+    /**
+     * v8：用户点沟通目的 chip。
+     * 再点一次当前手选项会回到"跟随 AI 建议"（goal = null）；自动建议 chip 被点后成为手选项。
+     */
+    fun onGoalClick(goal: CommunicationGoal) {
+        _ui.update { state ->
+            state.copy(goal = if (state.goal == goal) null else goal)
+        }
+    }
+
     fun onExtraHintChange(value: String) {
         _ui.update { it.copy(extraHint = value.take(60)) }
     }
@@ -165,16 +178,19 @@ class MainViewModel(
     }
 
     fun toggleStyle(id: String) {
-        val selectedStyleIds = _ui.value.selectedStyleIds
+        val current = _ui.value
+        val selectedStyleIds = current.selectedStyleIds
         if (selectedStyleIds.contains(id)) {
             _ui.update { refreshIntentSuggestions(it.copy(selectedStyleIds = selectedStyleIds - id)) }
             return
         }
-        if (selectedStyleIds.size < 5) {
+        // v6.7：上限按「当前场景下已选」计算，与首页计数、风格 Sheet 展示保持同一口径。
+        val inSceneCount = StyleCatalog.selectedInScene(selectedStyleIds, current.scene).size
+        if (inSceneCount < 5) {
             _ui.update { refreshIntentSuggestions(it.copy(selectedStyleIds = selectedStyleIds + id)) }
             return
         }
-        _ui.update { it.copy(message = "一次最多横向对比 5 种风格，先去掉一个吧") }
+        _ui.update { it.copy(message = "最多选 5 种风格") }
     }
 
     fun generate() {
@@ -200,15 +216,41 @@ class MainViewModel(
     }
 
     fun copyReply(reply: Reply) {
-        val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("嘴替", reply.text))
+        copyTextToClipboard(reply.text)
         remember(reply)
-        _ui.update { it.copy(message = "已复制，直接粘贴就能用") }
+        _ui.update { it.copy(message = "已复制") }
+    }
+
+    /** v8 B3：历史页的「复制」只写剪贴板并给轻提示，不再往历史里重复沉淀。 */
+    fun copyHistory(item: HistoryItem) {
+        copyTextToClipboard(item.reply)
+        _ui.update { it.copy(message = "已复制") }
+    }
+
+    /**
+     * v8 B3：历史页「再用一次」回填原话，并给可见的轻状态「已回填」。
+     * 输入仍走同一套硬截断 / 意图刷新，避免绕过限制。
+     */
+    fun onHistoryReuse(text: String) {
+        _ui.update { state ->
+            refreshIntentSuggestions(
+                state.copy(
+                    incoming = text.take(SafetyFilter.HARD_INPUT_LIMIT),
+                    inputTruncated = text.length > SafetyFilter.HARD_INPUT_LIMIT,
+                    message = "已回填",
+                ),
+            )
+        }
+    }
+
+    private fun copyTextToClipboard(text: String) {
+        val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText("嘴替", text))
     }
 
     fun favoriteReply(reply: Reply) {
         if (settings.settings.value.incognito) {
-            _ui.update { it.copy(message = "无痕模式已开启，收藏不会写入历史") }
+            _ui.update { it.copy(message = "无痕模式下无法收藏") }
             return
         }
         val nowFavorite = history.toggleFavorite(
@@ -238,7 +280,7 @@ class MainViewModel(
                 appContext.startActivity(chooser)
             } catch (error: Throwable) {
                 if (error is CancellationException) throw error
-                _ui.update { it.copy(message = "分享图生成失败：" + error.message) }
+                _ui.update { it.copy(message = "分享图生成失败") }
             } finally {
                 _ui.update { it.copy(sharing = false) }
             }

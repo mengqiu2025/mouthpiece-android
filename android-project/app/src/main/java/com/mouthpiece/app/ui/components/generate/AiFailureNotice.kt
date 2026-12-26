@@ -16,7 +16,7 @@ fun AiFailureNotice(
 ) {
     MpNotice(
         icon = Icons.Outlined.Warning,
-        title = "AI 调用失败，这次用的是离线模板",
+        title = "AI 调用失败",
         tone = MpNoticeTone.Warning,
         modifier = modifier,
     )

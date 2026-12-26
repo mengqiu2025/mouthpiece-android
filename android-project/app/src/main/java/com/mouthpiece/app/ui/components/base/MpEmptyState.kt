@@ -20,14 +20,13 @@ import com.mouthpiece.app.ui.theme.MpTheme
 import com.mouthpiece.app.ui.theme.MpType
 
 /**
- * iOS 空状态（DESIGN.md v3）：56dp 灰色符号 + 22sp Bold 标题 + 15sp 说明 + 可选按钮，居中。
+ * iOS 空状态（DESIGN.md v3）：56dp 灰色符号 + 22sp Bold 标题 + 可选按钮，居中。
  */
 @Composable
 fun MpEmptyState(
     icon: ImageVector,
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     val colors = MpTheme.colors
@@ -51,15 +50,6 @@ fun MpEmptyState(
             style = MpType.title,
             textAlign = TextAlign.Center,
         )
-        if (subtitle != null) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = subtitle,
-                color = colors.ink2,
-                style = MpType.lead,
-                textAlign = TextAlign.Center,
-            )
-        }
         if (action != null) {
             Spacer(modifier = Modifier.height(MpSpace.xxl))
             action()

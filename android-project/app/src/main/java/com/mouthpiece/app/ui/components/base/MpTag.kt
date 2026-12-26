@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -28,7 +29,8 @@ enum class MpTagTone {
 }
 
 /**
- * 小徽章（DESIGN.md v3）：6dp 圆角、22dp 高、11sp Medium；橙底一律深字，不用白字压橙。
+ * 小徽章：6dp 圆角、常规字号下 24dp 高、12sp；橙底一律深字，不用白字压橙。
+ * v8.2：高度改为最小 24dp，并加 3dp 纵向内边距，大字号下随文字长高而不裁切。
  */
 @Composable
 fun MpTag(
@@ -45,15 +47,15 @@ fun MpTag(
     }
     Box(
         modifier = modifier
-            .height(22.dp)
+            .heightIn(min = 24.dp)
             .background(background, MpRadius.tag)
-            .padding(horizontal = 7.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = foreground,
-            style = MpType.label.copy(fontSize = 11.sp, lineHeight = 13.sp),
+            style = MpType.label.copy(fontSize = 12.sp, lineHeight = 16.sp),
             maxLines = 1,
         )
     }

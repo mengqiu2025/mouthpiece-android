@@ -12,4 +12,6 @@ data class ReplyRequest(
     val strength: Int,
     val persona: Persona?,
     val extraHint: String = "",
+    /** 本次想达到的沟通目的（v8，C1）；null 表示不指定，沿用旧行为。 */
+    val goal: CommunicationGoal? = null,
 )

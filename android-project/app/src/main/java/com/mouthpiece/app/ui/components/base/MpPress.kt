@@ -26,15 +26,16 @@ fun Modifier.mpPressable(
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = if (pressed && enabled) MpMotion.PRESS_SCALE else 1f,
         animationSpec = MpMotion.fast(MpMotion.PRESS),
         label = "mpPressScale",
     )
     return this
         .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+            // v6.5：在图层阶段读取缩放动画，按压反馈的每一帧不再重组调用作用域。
+            scaleX = scale.value
+            scaleY = scale.value
         }
         .clickable(
             interactionSource = interaction,

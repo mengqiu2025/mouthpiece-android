@@ -29,7 +29,6 @@ class StyleCatalogTest {
     fun `每种风格都有 system prompt 和 3 条离线话术`() {
         for (style in StyleCatalog.all) {
             assertTrue("${style.id} 缺 systemPrompt", style.systemPrompt.isNotBlank())
-            assertTrue("${style.id} 缺 tagline", style.tagline.isNotBlank())
             assertEquals("${style.id} 的 hints 数量不对", 3, style.hints.size)
         }
     }

@@ -21,20 +21,21 @@ import com.mouthpiece.app.model.Persona
 import com.mouthpiece.app.ui.components.base.MpButtonSecondary
 import com.mouthpiece.app.ui.components.base.MpEmptyState
 import com.mouthpiece.app.ui.components.base.MpGroupCard
-import com.mouthpiece.app.ui.components.base.MpGroupFooter
 import com.mouthpiece.app.ui.components.base.MpHairline
 import com.mouthpiece.app.ui.components.base.MpIconButton
 import com.mouthpiece.app.ui.components.base.MpLargeTitleHeader
+import com.mouthpiece.app.ui.components.base.mpBottomScrollFade
 import com.mouthpiece.app.ui.components.persona.PersonaRow
 import com.mouthpiece.app.ui.components.persona.PersonaSheet
+import com.mouthpiece.app.ui.theme.MpSize
 import com.mouthpiece.app.ui.theme.MpSpace
 import com.mouthpiece.app.ui.theme.MpTheme
 
 /**
  * 「对象」页（说话对象档案，DESIGN.md v3 §6.4）。
  *
- * 版式：`MpLargeTitleHeader("说话对象", 副标题, 右侧「+」)` →
- * 一个分组列表（`MpGroupCard` + `PersonaRow`）→ 分组 footer 说明；
+ * 版式：`MpLargeTitleHeader("说话对象", 右侧「+」)` →
+ * 一个分组列表（`MpGroupCard` + `PersonaRow`）；
  * 空态使用 `MpEmptyState` + 「新建档案」次级按钮。
  *
  * 行为沿用旧实现：
@@ -59,7 +60,7 @@ fun PersonaScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         MpLargeTitleHeader(
-            title = "说话对象",
+            title = "联系人",
             trailing = {
                 MpIconButton(
                     icon = Icons.Outlined.Add,
@@ -92,8 +93,9 @@ fun PersonaScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(bottom = MpSpace.xxl),
+                    .weight(1f)
+                    .mpBottomScrollFade(MpSize.listBottomFade),
+                contentPadding = PaddingValues(bottom = MpSpace.xxl + MpSize.navBarReserved),
             ) {
                 item(key = "persona-group") {
                     MpGroupCard(modifier = Modifier.padding(horizontal = MpSpace.screenH)) {

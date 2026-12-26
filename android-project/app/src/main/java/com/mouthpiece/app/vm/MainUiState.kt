@@ -2,7 +2,9 @@ package com.mouthpiece.app.vm
 
 import androidx.compose.runtime.Immutable
 import com.mouthpiece.app.domain.intent.Intent
+import com.mouthpiece.app.domain.recommend.GoalRecommender
 import com.mouthpiece.app.domain.style.StyleCatalog
+import com.mouthpiece.app.model.CommunicationGoal
 import com.mouthpiece.app.model.GenState
 import com.mouthpiece.app.model.QuotaState
 import com.mouthpiece.app.model.ReplyKey
@@ -44,6 +46,11 @@ data class MainUiState(
     val intent: Intent = Intent.CHAT,
     /** **2026-11-28 新增**：按意图推荐的风格（空列表 = 不展示推荐条）。 */
     val recommendedStyles: List<StylePreset> = emptyList(),
+    /**
+     * v8：用户手动选择的沟通目的；null 表示跟随 [suggestedGoal]（AI 建议）。
+     * 追加在末尾，保留旧字段顺序与默认值。
+     */
+    val goal: CommunicationGoal? = null,
 ) {
     /** 当前场景下已选中的风格。懒加载，与原实现的 `selectedStyles$delegate` 一致。 */
     val selectedStyles: List<StylePreset> by lazy {
@@ -67,6 +74,14 @@ data class MainUiState(
     /** 输入超过软提示上限（600 字，trim 后计）。 */
     val inputOverLimit: Boolean
         get() = incoming.trim().length > 600
+
+    /** v8：按对方意图自动推测的建议目的；闲聊或无输入时为 null。 */
+    val suggestedGoal: CommunicationGoal?
+        get() = if (incoming.isBlank()) null else GoalRecommender.suggest(intent)
+
+    /** v8：实际用于本次生成的目的：用户手选优先，否则跟随 AI 建议。 */
+    val effectiveGoal: CommunicationGoal?
+        get() = goal ?: suggestedGoal
 
     /** 该条回复是否已收藏（按 `(trim 后的原话, 回复内容)` 去重键判定）。 */
     fun isFavorite(replyText: String): Boolean =

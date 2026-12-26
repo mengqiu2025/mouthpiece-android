@@ -29,7 +29,7 @@ class DailyTipCatalogTest {
     @Test
     fun streakCopyMatchesOriginal() {
         assertEquals("今天还没让嘴替开工", DailyTipCatalog.STREAK_TITLE)
-        assertEquals("有句话不知道怎么回？粘过来，三秒给你几个版本。", DailyTipCatalog.STREAK_BODY)
+        assertEquals("今天还没有记录", DailyTipCatalog.STREAK_BODY)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.mouthpiece.app.data.repository
 
 import com.mouthpiece.app.model.AppSettings
+import com.mouthpiece.app.model.CommunicationGoal
 import com.mouthpiece.app.model.Persona
 import com.mouthpiece.app.model.ReplyRequest
 import com.mouthpiece.app.model.Scene
@@ -22,7 +23,6 @@ class ReplyCacheKeyTest {
         name = "职场得体",
         emoji = "💼",
         scene = Scene.WORKPLACE,
-        tagline = "专业、简洁、有边界",
         systemPrompt = "你是职场沟通顾问。",
         temperature = 0.7f,
     )
@@ -86,6 +86,14 @@ class ReplyCacheKeyTest {
     @Test
     fun `改原话会 miss`() {
         assertNotEquals(key(), key(request = request(incoming = "在吗？")))
+    }
+
+    @Test
+    fun `换沟通目的会 miss`() {
+        val decline = request().copy(goal = CommunicationGoal.DECLINE)
+        val explain = request().copy(goal = CommunicationGoal.EXPLAIN)
+        assertNotEquals(key(request = decline), key(request = explain))
+        assertNotEquals(key(), key(request = decline))
     }
 
     // -----------------------------------------------------------------------

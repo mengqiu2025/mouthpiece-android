@@ -25,6 +25,7 @@ import com.mouthpiece.app.ui.theme.MpTheme
 fun SettingsDataGroup(
     onClearHistory: () -> Unit,
     onClearEverything: () -> Unit,
+    header: String? = "数据",
     modifier: Modifier = Modifier,
 ) {
     val colors = MpTheme.colors
@@ -57,7 +58,7 @@ fun SettingsDataGroup(
     }
 
     SettingsGroupCard(
-        header = "数据",
+        header = header,
         modifier = modifier,
     ) {
         SettingDestructiveRow(

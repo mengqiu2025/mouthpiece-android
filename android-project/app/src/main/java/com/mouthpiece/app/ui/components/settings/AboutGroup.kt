@@ -26,11 +26,12 @@ fun SettingsAboutGroup(
     checkingUpdate: Boolean,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
+    header: String? = "关于",
     modifier: Modifier = Modifier,
 ) {
     val colors = MpTheme.colors
     SettingsGroupCard(
-        header = "关于",
+        header = header,
         modifier = modifier,
     ) {
         MpListRow(

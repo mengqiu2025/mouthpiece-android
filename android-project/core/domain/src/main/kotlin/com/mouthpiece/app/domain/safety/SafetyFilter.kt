@@ -57,13 +57,13 @@ object SafetyFilter {
     fun validateInput(raw: String): String? {
         val text = raw.trim()
         if (text.isEmpty()) {
-            return "先粘贴对方说的话，再让嘴替开工。"
+            return "还没有输入内容"
         }
         if (text.length > MAX_INPUT_LENGTH) {
-            return "内容有点长，截取最关键的 600 字以内效果更好。"
+            return "超出 600 字"
         }
         if (blockedInput.any { hitsRiskyWord(text, it) }) {
-            return "这类内容嘴替帮不上忙，换个场景试试。"
+            return "不支持此类内容"
         }
         return null
     }

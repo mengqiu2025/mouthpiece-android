@@ -31,7 +31,6 @@ class ReplyRepositoryTest {
         name = "职场得体",
         emoji = "💼",
         scene = Scene.WORKPLACE,
-        tagline = "专业、简洁、有边界",
         systemPrompt = "你是职场沟通顾问。",
         temperature = 0.7f,
         hints = listOf("收到，我先同步一下进度。"),

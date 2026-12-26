@@ -4,16 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
-import com.mouthpiece.app.ui.components.base.MpGroupCard
-import com.mouthpiece.app.ui.components.base.MpTextField
+import com.mouthpiece.app.ui.components.base.MpComposerCard
 import com.mouthpiece.app.ui.components.base.MpTextButton
 import com.mouthpiece.app.ui.components.base.MpTopBarAction
 import com.mouthpiece.app.ui.theme.MpSpace
@@ -46,15 +44,15 @@ val ComposerExamples: List<ComposerExample> = listOf(
 )
 
 /**
- * 「对方说了什么」输入分组（DESIGN.md v3 §6.1）。
+ * 「对方说了什么」输入卡（v7）：
  *
- * - 白色分组卡片内是 composer：13sp 眉题「对方说了什么」+ 右侧 plain「粘贴」，
- *   多行 17sp 输入（最少 4 行、最多 8 行）、字数计数在卡内右下角；
- * - 不画粗边框：卡片本身是白底，输入域与卡片同色；
- * - 卡片外是 iOS group footer（AI 状态）与空输入时的 3 个示例 plain 按钮；
- * - 硬截断 / 600 字软上限的提示优先级与文案与旧版逐字一致。
+ * - 卡片本身是一块阅读玻璃，获得焦点时变透（笔记 06 的焦点玻璃）；
+ * - 头部：label「对方说了什么」+ 右侧「粘贴」；
+ * - 正文：多行 16/25 输入；
+ * - 底部：可选 [footerLeading]（v7 把意图 chip 放在这里，与计数同一行）+ 计数 / 极短错误；
+ * - 示例按钮由 [ComposerExamplesRow] 单独放在语气条之后，方便首页按
+ *   「输入 → 语气 → 示例 → 生成」的顺序组织。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ComposerSection(
     value: String,
@@ -62,9 +60,8 @@ fun ComposerSection(
     onPaste: () -> Unit,
     inputTruncated: Boolean,
     inputOverLimit: Boolean,
-    onExampleClick: (ComposerExample) -> Unit,
     modifier: Modifier = Modifier,
-    examples: List<ComposerExample> = ComposerExamples,
+    footerLeading: (@Composable () -> Unit)? = null,
 ) {
     // 只保留极短的状态/错误提示，不写解释性长句。
     val hintText: String? = when {
@@ -74,38 +71,48 @@ fun ComposerSection(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        MpGroupCard(modifier = Modifier.padding(horizontal = MpSpace.screenH)) {
-            MpTextField(
-                value = value,
-                onValueChange = onValueChange,
-                label = "对方说了什么",
-                minLines = 4,
-                maxLines = 8,
-                isError = inputOverLimit && !inputTruncated,
-                supportingText = hintText,
-                counterText = "${value.length} / 600",
-                headerTrailing = {
-                    MpTopBarAction(text = "粘贴", onClick = onPaste)
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+        MpComposerCard(
+            value = value,
+            onValueChange = onValueChange,
+            label = "对方说了什么",
+            modifier = Modifier.padding(horizontal = MpSpace.screenH),
+            minLines = 4,
+            maxLines = 8,
+            isError = inputOverLimit && !inputTruncated,
+            supportingText = hintText,
+            counterText = "${value.length} / 600",
+            headerTrailing = {
+                MpTopBarAction(text = "粘贴", onClick = onPaste)
+            },
+            footerLeading = footerLeading,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+        )
+    }
+}
+
+/** 3 个示例快捷按钮（空输入时显示在目标网格之上）；每组示例在可用宽度内水平居中，换行后也逐行居中。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ComposerExamplesRow(
+    onExampleClick: (ComposerExample) -> Unit,
+    modifier: Modifier = Modifier,
+    examples: List<ComposerExample> = ComposerExamples,
+) {
+    FlowRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = MpSpace.screenH),
+        horizontalArrangement = Arrangement.spacedBy(
+            space = MpSpace.sm,
+            alignment = Alignment.CenterHorizontally,
+        ),
+        verticalArrangement = Arrangement.spacedBy(MpSpace.xs),
+    ) {
+        examples.forEach { example ->
+            MpTextButton(
+                text = example.label,
+                onClick = { onExampleClick(example) },
             )
-        }
-        if (value.isEmpty() && examples.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(MpSpace.xs))
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = MpSpace.screenH),
-                horizontalArrangement = Arrangement.spacedBy(MpSpace.sm),
-                verticalArrangement = Arrangement.spacedBy(MpSpace.xs),
-            ) {
-                examples.forEach { example ->
-                    MpTextButton(
-                        text = example.label,
-                        onClick = { onExampleClick(example) },
-                    )
-                }
-            }
         }
     }
 }

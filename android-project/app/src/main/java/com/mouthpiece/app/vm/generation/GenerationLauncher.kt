@@ -73,6 +73,7 @@ internal class GenerationLauncher(
                 strength = state.strength,
                 persona = personas.find(state.personaId),
                 extraHint = state.extraHint,
+                goal = state.effectiveGoal,
             ),
             styles = styles,
             seed = seed,

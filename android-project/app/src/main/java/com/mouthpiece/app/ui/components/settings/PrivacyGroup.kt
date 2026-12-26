@@ -27,10 +27,11 @@ fun SettingsPrivacyGroup(
     settings: AppSettings,
     onIncognitoChange: (Boolean) -> Unit,
     onWatermarkChange: (Boolean) -> Unit,
+    header: String? = "隐私",
     modifier: Modifier = Modifier,
 ) {
     SettingsGroupCard(
-        header = "隐私",
+        header = header,
         modifier = modifier,
     ) {
         SettingSwitchRow(

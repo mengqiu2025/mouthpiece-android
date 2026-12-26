@@ -16,7 +16,6 @@ import com.mouthpiece.app.R
  *
  * 忠实还原自 `source/com/mouthpiece/app/push/PushNotifier.java`（原 `PushNotifier.kt`）：
  * - 渠道 id `mouthpiece_daily`、名称「每日话术」、重要性 `IMPORTANCE_DEFAULT`(3)；
- * - 渠道描述「每天一条沟通话术灵感，以及断签提醒」；
  * - 无通知权限时静默跳过；发送异常一律吞掉（不影响 Worker 结果）。
  */
 object PushNotifier {
@@ -28,7 +27,6 @@ object PushNotifier {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (manager != null && manager.getNotificationChannel(CHANNEL_ID) == null) {
             val channel = NotificationChannel(CHANNEL_ID, "每日话术", NotificationManager.IMPORTANCE_DEFAULT)
-            channel.description = "每天一条沟通话术灵感，以及断签提醒"
             manager.createNotificationChannel(channel)
         }
     }

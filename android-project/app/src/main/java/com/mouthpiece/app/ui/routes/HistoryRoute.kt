@@ -21,6 +21,7 @@ import com.mouthpiece.app.vm.HistoryViewModel
 fun HistoryRoute(
     historyViewModel: HistoryViewModel,
     onReuse: (HistoryItem) -> Unit,
+    onCopy: (HistoryItem) -> Unit,
 ) {
     val items by historyViewModel.items.collectAsStateWithLifecycle()
     val query by historyViewModel.query.collectAsStateWithLifecycle()
@@ -36,5 +37,6 @@ fun HistoryRoute(
         onDelete = historyViewModel::delete,
         onClear = historyViewModel::clear,
         onReuse = onReuse,
+        onCopy = onCopy,
     )
 }

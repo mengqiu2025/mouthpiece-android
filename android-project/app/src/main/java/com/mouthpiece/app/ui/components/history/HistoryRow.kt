@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.NorthEast
@@ -22,6 +23,7 @@ import com.mouthpiece.app.model.HistoryItem
 import com.mouthpiece.app.ui.components.base.MpInlineAction
 import com.mouthpiece.app.ui.components.base.MpSmallIconButton
 import com.mouthpiece.app.ui.components.base.MpTag
+import com.mouthpiece.app.ui.components.base.MpTwoStateIconButton
 import com.mouthpiece.app.ui.components.base.mpPressable
 import com.mouthpiece.app.ui.theme.MpSpace
 import com.mouthpiece.app.ui.theme.MpTheme
@@ -35,6 +37,7 @@ import com.mouthpiece.app.ui.theme.MpType
  * - 对方原话：13sp `ink2`，最多 1 行省略；
  * - 回复内容：17sp `ink`，最多 2 行省略；
  * - 操作行：收藏心形（已收藏 = 橙色实心）、删除垃圾桶（`ink2`），右侧「再用一次 ↗」。
+ *   v8：增加 48dp 的「复制」图标按钮（在删除与「再用一次」之间）。
  *
  * 交互：
  * - 行内空白处点击 = 再用一次（整行 [mpPressable]，与旧实现「点行复用」一致）；
@@ -49,6 +52,7 @@ fun HistoryRow(
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
     onReuse: () -> Unit,
+    onCopy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MpTheme.colors
@@ -88,10 +92,14 @@ fun HistoryRow(
             overflow = TextOverflow.Ellipsis,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MpSmallIconButton(
-                icon = if (item.favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                contentDescription = if (item.favorite) "取消收藏" else "收藏",
-                tint = if (item.favorite) colors.accent else null,
+            MpTwoStateIconButton(
+                selected = item.favorite,
+                icon = Icons.Outlined.FavoriteBorder,
+                selectedIcon = Icons.Filled.Favorite,
+                description = "收藏",
+                selectedDescription = "取消收藏",
+                selectedTint = colors.accent,
+                unselectedTint = colors.ink2,
                 onClick = onToggleFavorite,
             )
             MpSmallIconButton(
@@ -99,6 +107,12 @@ fun HistoryRow(
                 contentDescription = "删除",
                 tint = colors.ink2,
                 onClick = onDelete,
+            )
+            MpSmallIconButton(
+                icon = Icons.Outlined.ContentCopy,
+                contentDescription = "复制",
+                tint = colors.ink2,
+                onClick = onCopy,
             )
             Spacer(modifier = Modifier.weight(1f))
             MpInlineAction(

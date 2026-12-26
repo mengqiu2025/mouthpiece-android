@@ -7,21 +7,25 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * 语义颜色令牌（DESIGN.md v3，按 Apple HIG 的语义色组织，亮/暗各一套）。
+ * 语义颜色令牌（DESIGN.md v6「Lens」，按 Apple HIG 的语义色组织，亮/暗各一套）。
  *
- * 字段名沿用 v2 的 [MpColors]（减少无谓迁移），语义：
- * - bg = 分组背景；surface = 分组卡片 / 输入行 / Tab 栏；surface2/3 = 填充层级；
+ * 字段名沿用 v2/v4 的 [MpColors]，语义：
+ * - bg = 分组背景；surface = 不透明实体面（弹窗、Sheet 底）；
  * - ink / ink2 / ink3 = 主 / 次 / 三级文本（均已计算对比度，见 DESIGN.md §2）；
  * - accent = 唯一 tint（可交互文本、选中、主按钮）；accentSoft = 选中/推荐浅底；
- * - danger / success = 破坏性 / 成功；snackbar = 轻提示反色面。
+ * - glass* = 功能层玻璃材质：veil（半透明面）、rim（高光边）、specular（镜面高光）、
+ *   shade（内阴影）、lens（分段/Tab 选中玻璃块）、shadowAmbient/Spot（投影色）；
+ * - haloCore / haloBlue / haloMint = v6 环境光场（一团主光 + 两团低强度补光），
+ *   只由 [com.mouthpiece.app.ui.components.base.MpAmbientBackground] 使用。
  *
- * Android 不是 iOS：不做 Liquid Glass 模糊，功能层只用不透明或轻半透明底色。
+ * v5 与 v4 的差别：背景色斑更饱和、玻璃面更通透，卡片能真实透出环境色；
+ * 玻璃只用于功能层（导航、操作条、弹层、卡片），文字与用户内容仍在内容层。
  */
 @Immutable
 data class MpColors(
     /** 分组背景（页面底）。 */
     val bg: Color,
-    /** 分组卡片、输入行、Tab 栏。 */
+    /** 不透明实体面（弹窗、Sheet 底）。 */
     val surface: Color,
     /** 填充：次级按钮、分段轨道、搜索框、图标底。 */
     val surface2: Color,
@@ -61,51 +65,71 @@ data class MpColors(
     val glassSurface: Color,
     /** 玻璃面加深：输入框、选中段、操作条。 */
     val glassSurfaceStrong: Color,
-    /** 玻璃描边（高光边）。 */
+    /** 玻璃高光描边（边缘光）。 */
     val glassBorder: Color,
-    /** 玻璃内高光。 */
-    val glassHighlight: Color,
-    /** 背景光斑 A/B/C（只用于环境背景）。 */
-    val blobA: Color,
-    val blobB: Color,
-    val blobC: Color,
+    /** 玻璃顶部镜面高光。 */
+    val glassSpecular: Color,
+    /** 玻璃底部内阴影。 */
+    val glassShade: Color,
+    /** 分段控件 / Tab 栏的选中玻璃块。 */
+    val glassLens: Color,
+    /** 玻璃投影的颜色（环境光）。 */
+    val glassShadowAmbient: Color,
+    /** 玻璃投影的颜色（方向光）。 */
+    val glassShadowSpot: Color,
+    /** Bottom Sheet 容器底（不透明，保证背后文字不干扰阅读）。 */
+    val sheetSurface: Color,
+    /** 环境主光（橙，落在标题与输入卡之间）。 */
+    val haloCore: Color,
+    /** 环境补光（蓝，页面左上）。 */
+    val haloBlue: Color,
+    /** 环境补光（薄荷，导航栏背后）。 */
+    val haloMint: Color,
     val isDark: Boolean,
 )
 
 /** 亮色令牌。 */
 val LightMpColors = MpColors(
-    bg = Color(0xFFF2F2F7),
+    bg = Color(0xFFF2EFF7),
     surface = Color(0xFFFFFFFF),
-    surface2 = Color(0xFFE9E9ED),
-    surface3 = Color(0xFFD9D9DE),
-    ink = Color(0xFF000000),
-    ink2 = Color(0xFF5A5A60),
-    ink3 = Color(0xFF6E6E73),
-    border = Color(0xFFC6C6C8),
-    borderStrong = Color(0xFFAEAEB2),
+    surface2 = Color(0xFFE8E7EE),
+    surface3 = Color(0xFFD8D7E0),
+    ink = Color(0xFF08080B),
+    ink2 = Color(0xFF55555D),
+    // v8 A7：原 #70707A 对页面底 #F2EFF7 仅 4.31:1；改为 #6C6C76（对底 4.57:1 / 对白卡 5.19:1）。
+    ink3 = Color(0xFF6C6C76),
+    border = Color(0xFFC7C6D0),
+    borderStrong = Color(0xFFAEAEB8),
     accent = Color(0xFFC2410C),
-    accentInk = Color(0xFFC2410C),
-    accentSoft = Color(0xFFFFF1EC),
-    accentBorder = Color(0xFFF0C9B8),
+    accentInk = Color(0xFFB23A0B),
+    accentSoft = Color(0xFFFFF0E8),
+    accentBorder = Color(0xFFF3CDBB),
     onAccent = Color(0xFFFFFFFF),
     danger = Color(0xFFC41C1C),
-    dangerSoft = Color(0xFFFDECEC),
+    dangerSoft = Color(0xFFFCEBEB),
     success = Color(0xFF128A4A),
     snackbarBg = Color(0xFF1C1C1E),
     snackbarInk = Color(0xFFFFFFFF),
-    glassSurface = Color(0xA6FFFFFF),
-    glassSurfaceStrong = Color(0xD9FFFFFF),
-    glassBorder = Color(0xA6FFFFFF),
-    glassHighlight = Color(0xE6FFFFFF),
-    blobA = Color(0x1FC2410C),
-    blobB = Color(0x1A0A84FF),
-    blobC = Color(0x14FF9F0A),
+    glassSurface = Color(0x1CFFFFFF),
+    // v7：磨砂/底栏玻璃 60%（Obsidian 07 的 0.4–0.6 可辨区间）。
+    glassSurfaceStrong = Color(0x99FFFFFF),
+    glassBorder = Color(0xF2FFFFFF),
+    glassSpecular = Color(0xFFFFFFFF),
+    glassShade = Color(0x14000000),
+    glassLens = Color(0xFAFFFFFF),
+    glassShadowAmbient = Color(0x33000000),
+    glassShadowSpot = Color(0x4D000000),
+    sheetSurface = Color(0xFFF8F6FB),
+    // v6：主光更亮、补光更克制，页面大部分留白——动效与玻璃只在一个焦点上发力。
+    haloCore = Color(0x7AFF8A45),
+    haloBlue = Color(0x3D5B8CFF),
+    haloMint = Color(0x332CC9A7),
     isDark = false,
 )
 
 /** 暗色令牌。 */
 val DarkMpColors = MpColors(
-    bg = Color(0xFF000000),
+    bg = Color(0xFF040407),
     surface = Color(0xFF1C1C1E),
     surface2 = Color(0xFF2C2C2E),
     surface3 = Color(0xFF3A3A3C),
@@ -124,13 +148,18 @@ val DarkMpColors = MpColors(
     success = Color(0xFF30D158),
     snackbarBg = Color(0xFFF2F2F7),
     snackbarInk = Color(0xFF000000),
-    glassSurface = Color(0xB31C1C1E),
-    glassSurfaceStrong = Color(0xD91C1C1E),
-    glassBorder = Color(0x33FFFFFF),
-    glassHighlight = Color(0x4DFFFFFF),
-    blobA = Color(0x40C2410C),
-    blobB = Color(0x330A84FF),
-    blobC = Color(0x2630D158),
+    glassSurface = Color(0x22101016),
+    glassSurfaceStrong = Color(0x8C121218),
+    glassBorder = Color(0x7AFFFFFF),
+    glassSpecular = Color(0xFFFFFFFF),
+    glassShade = Color(0x4D000000),
+    glassLens = Color(0x3DFFFFFF),
+    glassShadowAmbient = Color(0x8C000000),
+    glassShadowSpot = Color(0xA6000000),
+    sheetSurface = Color(0xFF141418),
+    haloCore = Color(0x3AFF7A45),
+    haloBlue = Color(0x2E4C7DFF),
+    haloMint = Color(0x2424C7A8),
     isDark = true,
 )
 

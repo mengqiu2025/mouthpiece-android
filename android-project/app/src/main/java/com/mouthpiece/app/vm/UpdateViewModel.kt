@@ -93,7 +93,7 @@ class UpdateViewModel(
         val prompt = _ui.value.prompt ?: return
         val url = prompt.downloadUrl ?: prompt.releaseUrl
         val message = if (url.isBlank()) {
-            "没有可用的下载地址，请稍后再试"
+            "没有可用的下载地址"
         } else {
             val opened = runCatching {
                 appContext.startActivity(
@@ -103,8 +103,8 @@ class UpdateViewModel(
                 true
             }.getOrDefault(false)
             when {
-                !opened -> "没有可用的浏览器，请手动访问 ${prompt.releaseUrl}"
-                prompt.downloadUrl != null -> "已在浏览器打开下载页，下载完成后点安装即可更新"
+                !opened -> "没有可用的浏览器：${prompt.releaseUrl}"
+                prompt.downloadUrl != null -> "已打开下载页"
                 else -> "已打开新版本发布页面"
             }
         }
@@ -145,7 +145,7 @@ class UpdateViewModel(
                     }
 
                     ReleaseCheckResult.Unavailable -> if (notifyUser) {
-                        _ui.update { it.copy(message = "检查更新失败，请检查网络后重试") }
+                        _ui.update { it.copy(message = "检查更新失败") }
                     }
                 }
             } catch (error: CancellationException) {
@@ -178,7 +178,7 @@ class UpdateViewModel(
         val remote = AppVersion.parse(release.versionName) ?: AppVersion.parse(release.tag)
         val newer = current != null && remote != null && remote > current
         return if (newer && store.skippedTag() == release.tag) {
-            "已忽略 v${UpdatePolicy.displayVersion(release)} 的更新提示，下个版本发布时会再次提醒"
+            "已忽略 v${UpdatePolicy.displayVersion(release)}"
         } else {
             "已是最新版本"
         }

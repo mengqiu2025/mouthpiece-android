@@ -28,10 +28,11 @@ import com.mouthpiece.app.ui.theme.MpTheme
 import com.mouthpiece.app.ui.theme.MpType
 
 /**
- * iOS Alert（DESIGN.md v3）：270dp 宽、14dp 圆角、标题 17sp SemiBold 居中、
- * 说明 13sp 居中、按钮 44dp 高并以 1px 分隔线切分；取消在左并加粗，破坏性动作用红色。
+ * iOS Alert（DESIGN.md v3）：280dp 宽、20dp 圆角、标题 17sp SemiBold 居中、
+ * 按钮 44dp 高并以 1px 分隔线切分；取消在左并加粗，破坏性动作用红色。
  *
  * 不用 Material AlertDialog，避免 Material 的 24dp 圆角与按钮排布。
+ * 不提供说明正文；只有版本提示用可选的 [extra] 放版本号数据。
  */
 @Composable
 fun MpDialog(
@@ -39,7 +40,6 @@ fun MpDialog(
     confirmText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    message: String? = null,
     dismissText: String = "取消",
     destructive: Boolean = false,
     extra: (@Composable () -> Unit)? = null,
@@ -70,15 +70,6 @@ fun MpDialog(
                     style = MpType.headline,
                     textAlign = TextAlign.Center,
                 )
-                if (message != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = message,
-                        color = colors.ink2,
-                        style = MpType.caption,
-                        textAlign = TextAlign.Center,
-                    )
-                }
                 if (extra != null) {
                     Spacer(modifier = Modifier.height(12.dp))
                     extra()
@@ -93,7 +84,7 @@ fun MpDialog(
                     modifier = Modifier.weight(1f),
                     onClick = onDismiss,
                 )
-                Box(modifier = Modifier.width(1.dp).height(44.dp).background(colors.border))
+                Box(modifier = Modifier.width(1.dp).height(48.dp).background(colors.border))
                 AlertButton(
                     text = confirmText,
                     color = confirmColor,
@@ -116,7 +107,7 @@ private fun AlertButton(
 ) {
     Box(
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .mpPressable(onClickLabel = text, onClick = onClick)
             .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center,

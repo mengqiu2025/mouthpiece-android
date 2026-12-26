@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.mouthpiece.app.domain.recommend.ReplyStrategies
 import com.mouthpiece.app.model.StylePreset
 import com.mouthpiece.app.ui.theme.MpSpace
 import com.mouthpiece.app.ui.theme.MpTheme
@@ -75,7 +76,9 @@ fun LoadingThread(
                 ReplySkeletonBubble(styleName = null)
             } else {
                 styles.forEach { style ->
-                    ReplySkeletonBubble(styleName = style.name)
+                    ReplySkeletonBubble(
+                        styleName = "${ReplyStrategies.of(style.id).label} · ${style.name}",
+                    )
                 }
             }
         }

@@ -8,14 +8,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * 字体与字号（DESIGN.md v3，采用 iOS 的 Dynamic Type 字号阶梯）。
+ * 字体与字号（DESIGN.md v7：中文正文 16 / 行高 25）。
  *
- * 使用系统无衬线字体（Android 上为 Noto Sans CJK），不打包字体；
- * 正文 17sp、最小 11sp（仅 Tab 标签），层级靠字重/字号/颜色，不用 Light 字重。
+ * 使用系统无衬线字体（Android 上为 Noto Sans CJK），不打包字体。
+ * v7 按 Obsidian 的移动端参考表（08 四张参考表）把 v6 的 17sp 中文正文降到 16sp、
+ * 行高提到 25sp（1.56）；高密度列表可用 15/24；辅助 13/20；Android 最小 12sp。
+ * 层级靠字重 / 字号 / 颜色，不用 Light 字重。
  */
 object MpFonts {
     val sans = FontFamily.SansSerif
-    val mono = FontFamily.Monospace
 }
 
 private val tight = PlatformTextStyle(includeFontPadding = false)
@@ -41,76 +42,66 @@ object MpType {
         platformStyle = tight,
     )
 
-    /** Headline（17/22 SemiBold）——行标题、按钮。 */
+    /** Headline（16/24 SemiBold）——行标题、分组标题。 */
     val headline = TextStyle(
         fontFamily = MpFonts.sans,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
-        lineHeight = 22.sp,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
         platformStyle = tight,
     )
 
-    /** Body（17/22 Regular）。 */
+    /** Body（16/25 Regular）——中文正文。 */
     val body = TextStyle(
         fontFamily = MpFonts.sans,
-        fontSize = 17.sp,
-        lineHeight = 22.sp,
+        fontSize = 16.sp,
+        lineHeight = 25.sp,
         platformStyle = tight,
     )
 
     val bodyStrong = body.copy(fontWeight = FontWeight.SemiBold)
 
-    /** Subhead（15/20）。 */
+    /** Subhead（15/24）。 */
     val lead = TextStyle(
         fontFamily = MpFonts.sans,
         fontSize = 15.sp,
+        lineHeight = 24.sp,
+        platformStyle = tight,
+    )
+
+    /** 辅助（13/20）。 */
+    val caption = TextStyle(
+        fontFamily = MpFonts.sans,
+        fontSize = 13.sp,
         lineHeight = 20.sp,
         platformStyle = tight,
     )
 
-    /** Footnote（13/18）。 */
-    val caption = TextStyle(
-        fontFamily = MpFonts.sans,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        platformStyle = tight,
-    )
-
-    /** 时间、计数、来源。 */
+    /** 时间、计数、来源（13/20 Medium）。 */
     val meta = TextStyle(
         fontFamily = MpFonts.sans,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
-        lineHeight = 18.sp,
+        lineHeight = 20.sp,
         platformStyle = tight,
     )
 
-    /** Tab 标签 / 极小标签（11/13）。 */
+    /** Tab / 极小标签（12/17；Android 下限 12sp）。 */
     val label = TextStyle(
         fontFamily = MpFonts.sans,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 13.sp,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
         letterSpacing = 0.2.sp,
         platformStyle = tight,
     )
 
-    /** 数字（等宽数字）。 */
-    val monoNum = TextStyle(
-        fontFamily = MpFonts.sans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        fontFeatureSettings = "tnum",
-        platformStyle = tight,
-    )
-
-    /** 按钮（17/22 SemiBold）。 */
+    /** 按钮（17/24 SemiBold；按钮文字允许 17）。 */
     val button = TextStyle(
         fontFamily = MpFonts.sans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 17.sp,
-        lineHeight = 22.sp,
+        lineHeight = 24.sp,
         platformStyle = tight,
     )
 }
@@ -124,7 +115,7 @@ val MouthpieceTypography = Typography(
     headlineMedium = MpType.title.copy(fontSize = 20.sp, lineHeight = 25.sp),
     headlineSmall = MpType.headline,
     titleLarge = MpType.headline,
-    titleMedium = MpType.headline.copy(fontSize = 16.sp, lineHeight = 21.sp),
+    titleMedium = MpType.headline.copy(fontSize = 15.sp, lineHeight = 22.sp),
     titleSmall = MpType.lead.copy(fontWeight = FontWeight.SemiBold),
     bodyLarge = MpType.body,
     bodyMedium = MpType.lead,

@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,19 +43,19 @@ fun MpBrandMark(
             val r = w * 0.10f
             moveTo(left + r, top)
             lineTo(right - r, top)
-            quadraticBezierTo(right, top, right, top + r)
+            quadraticTo(right, top, right, top + r)
             lineTo(right, bottom - r)
-            quadraticBezierTo(right, bottom, right - r, bottom)
+            quadraticTo(right, bottom, right - r, bottom)
             lineTo(left + w * 0.44f, bottom)
             lineTo(left + w * 0.30f, h * 0.76f)
             lineTo(left + w * 0.30f, bottom)
             lineTo(left + r, bottom)
-            quadraticBezierTo(left, bottom, left, bottom - r)
+            quadraticTo(left, bottom, left, bottom - r)
             lineTo(left, top + r)
-            quadraticBezierTo(left, top, left + r, top)
+            quadraticTo(left, top, left + r, top)
             close()
         }
-        drawPath(bubble, color = colors.surface)
+        drawPath(bubble, color = Color.White)
         // 气泡里的三个点
         val dotY = (top + bottom) / 2f
         val dotRadius = w * 0.035f

@@ -35,6 +35,8 @@ data class ResultUiState(
     val sharing: Boolean,
     /** 已收藏回复的去重键集合（判定每条回复的收藏态）。 */
     val favoriteKeys: Set<ReplyKey>,
+    /** v8：会员不限次时「换一批」不显示 1 次。 */
+    val quotaIsPro: Boolean = false,
 ) {
     companion object {
         /** 从完整 [MainUiState] 收窄为结果页状态；纯函数，无副作用。 */
@@ -45,6 +47,7 @@ data class ResultUiState(
             aiError = state.aiError,
             sharing = state.sharing,
             favoriteKeys = state.favoriteKeys,
+            quotaIsPro = state.quota.isPro,
         )
     }
 }

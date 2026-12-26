@@ -39,7 +39,7 @@ fun HomeRoute(
         state = state,
         personas = personas,
         onIncomingChange = mainViewModel::onIncomingChange,
-        onSceneChange = mainViewModel::onSceneChange,
+        onGoalClick = mainViewModel::onGoalClick,
         onToggleStyle = mainViewModel::toggleStyle,
         onStrengthChange = mainViewModel::onStrengthChange,
         onExtraHintChange = mainViewModel::onExtraHintChange,

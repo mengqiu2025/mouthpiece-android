@@ -16,7 +16,7 @@ object DailyTipCatalog {
 
     const val STREAK_TITLE = "今天还没让嘴替开工"
 
-    const val STREAK_BODY = "有句话不知道怎么回？粘过来，三秒给你几个版本。"
+    const val STREAK_BODY = "今天还没有记录"
 
     /** 12 条话术，顺序与原实现一致（按一年中的天数轮换）。 */
     val all: List<DailyTip> = listOf(

@@ -49,7 +49,7 @@ fun SettingsAiServiceSheet(
         MpTextField(
             value = baseUrl,
             onValueChange = { baseUrl = it },
-            label = "接口地址（OpenAI 兼容）",
+            label = "接口地址",
             singleLine = true,
         )
         Spacer(modifier = Modifier.height(10.dp))

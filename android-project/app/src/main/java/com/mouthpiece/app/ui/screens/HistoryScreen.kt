@@ -8,16 +8,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mouthpiece.app.model.HistoryItem
 import com.mouthpiece.app.ui.components.base.MpDialog
@@ -28,12 +31,17 @@ import com.mouthpiece.app.ui.components.base.MpLargeTitleHeader
 import com.mouthpiece.app.ui.components.base.MpSearchField
 import com.mouthpiece.app.ui.components.base.MpSectionHeader
 import com.mouthpiece.app.ui.components.base.MpSegmented
-import com.mouthpiece.app.ui.components.base.MpTopBarAction
+import com.mouthpiece.app.ui.components.base.MpTextButton
+import com.mouthpiece.app.ui.components.base.mpBottomScrollFade
 import com.mouthpiece.app.ui.components.history.HistoryGrouping
+import com.mouthpiece.app.ui.components.history.HistoryDayGroup
 import com.mouthpiece.app.ui.components.history.HistoryRow
+import com.mouthpiece.app.ui.theme.MpSize
 import com.mouthpiece.app.ui.theme.MpSpace
 import com.mouthpiece.app.ui.theme.MpTheme
 import com.mouthpiece.app.ui.theme.MpType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 历史页（DESIGN.md v3 §6.3）。
@@ -46,8 +54,8 @@ import com.mouthpiece.app.ui.theme.MpType
  * - 搜索是受控的（词在 `HistoryViewModel`，本页只回传输入）；
  * - 分段控件映射现有 `onlyFavorite` 与 `toggleOnlyFavorite` 回调：
  *   点「只看收藏」时若当前不是只看收藏才切换，点「全部」时若当前是只看收藏才切换；
- * - 「清空」只在有记录时出现，点击弹破坏性 `MpDialog` 二次确认；
- * - 收藏 / 删除 / 「再用一次」分别回传 `onToggleFavorite / onDelete / onReuse`；
+ * - v8：搜索栏上方不再放红色「清空」；改为列表末尾低强调的「清空历史」，仍走破坏性二次确认；
+ * - 收藏 / 删除 / 复制 / 「再用一次」分别回传 `onToggleFavorite / onDelete / onCopy / onReuse`；
  *   删除前必须经过 `MpDialog` 确认，确认后才真正调用 `onDelete`；
  * - 按天分组只做视觉分组（[HistoryGrouping]），不改变列表顺序。
  *
@@ -64,6 +72,7 @@ fun HistoryScreen(
     onDelete: (Long) -> Unit,
     onClear: () -> Unit,
     onReuse: (HistoryItem) -> Unit,
+    onCopy: (HistoryItem) -> Unit,
 ) {
     val colors = MpTheme.colors
     var confirmClear by remember { mutableStateOf(false) }
@@ -72,16 +81,6 @@ fun HistoryScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         MpLargeTitleHeader(
             title = "历史",
-            trailing = {
-                // 与旧实现一致：列表（含筛选后）为空时不显示「清空」
-                if (items.isNotEmpty()) {
-                    MpTopBarAction(
-                        text = "清空",
-                        tint = colors.danger,
-                        onClick = { confirmClear = true },
-                    )
-                }
-            },
         )
 
         MpSearchField(
@@ -124,14 +123,23 @@ fun HistoryScreen(
                 }
             }
         } else {
-            val groups = remember(items) { HistoryGrouping.group(items) }
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(bottom = MpSpace.xxl),
-            ) {
-                groups.forEachIndexed { groupIndex, group ->
+            // v6.4：500 条历史的分组/日期换算移到后台线程，避免首次进入历史页时
+            // 在主线程做全量扫描造成长帧（真机首次进入 p99 109ms）。
+            val groups by produceState<List<HistoryDayGroup>?>(initialValue = null, key1 = items) {
+                value = withContext(Dispatchers.Default) { HistoryGrouping.group(items) }
+            }
+            val resolved = groups
+            if (resolved == null) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f))
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .mpBottomScrollFade(MpSize.listBottomFade),
+                    contentPadding = PaddingValues(bottom = MpSpace.xxl + MpSize.navBarReserved),
+                ) {
+                    resolved.forEachIndexed { groupIndex, group ->
                     // 同一日期可能在列表里出现多组（顺序以 VM 为准），key 里带上组序号避免重复
                     item(key = "day-$groupIndex-${group.date}") {
                         MpSectionHeader(
@@ -157,6 +165,26 @@ fun HistoryScreen(
                                     onToggleFavorite = { onToggleFavorite(item.id) },
                                     onDelete = { pendingDelete = item },
                                     onReuse = { onReuse(item) },
+                                    onCopy = { onCopy(item) },
+                                )
+                            }
+                        }
+                    }
+                    }
+                    if (items.isNotEmpty()) {
+                        item(key = "clear-history") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = MpSpace.sm, bottom = MpSpace.xs),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                MpTextButton(
+                                    text = "清空历史",
+                                    icon = Icons.Outlined.DeleteOutline,
+                                    tint = colors.ink2,
+                                    style = MpType.lead.copy(fontWeight = FontWeight.Medium),
+                                    onClick = { confirmClear = true },
                                 )
                             }
                         }

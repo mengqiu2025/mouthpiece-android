@@ -105,7 +105,7 @@ class GenerationCoordinatorTest {
 
         assertEquals(styleList.map { it.id }, result.replies.map { it.styleId })
         val fallback = result.replies[1]
-        assertEquals("这次没生成出来，点「换一批」再试试。", fallback.text)
+        assertEquals("没写出来", fallback.text)
         assertEquals(ReplySource.LOCAL, fallback.source)
         assertEquals(styleList[1].id, fallback.styleId)
         assertEquals(styleList[1].name, fallback.styleName)
@@ -311,7 +311,6 @@ class GenerationCoordinatorTest {
             name = "风格$index",
             emoji = "🙂",
             scene = Scene.GENERAL,
-            tagline = "测试风格$index",
             systemPrompt = "prompt$index",
         )
     }

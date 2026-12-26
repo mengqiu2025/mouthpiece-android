@@ -17,10 +17,11 @@ import com.mouthpiece.app.ui.theme.MpTheme
 fun SettingsMemberGroup(
     quota: QuotaState,
     onProChange: (Boolean) -> Unit,
+    header: String? = "会员",
     modifier: Modifier = Modifier,
 ) {
     val colors = MpTheme.colors
-    SettingsGroupCard(header = "会员", modifier = modifier) {
+    SettingsGroupCard(header = header, modifier = modifier) {
         SettingSwitchRow(
             title = "模拟会员状态",
             leading = { MpLeadingIcon(icon = Icons.Outlined.AutoAwesome, tint = colors.accent) },

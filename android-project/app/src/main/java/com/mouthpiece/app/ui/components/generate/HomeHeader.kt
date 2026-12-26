@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mouthpiece.app.ui.components.base.MpBrandMark
 import com.mouthpiece.app.ui.components.base.MpHairline
@@ -34,6 +35,7 @@ fun HomeHeader(
     Column(modifier = modifier.fillMaxWidth()) {
         MpLargeTitleHeader(
             title = "不知道怎么回？",
+            titleAlign = TextAlign.Center,
             trailing = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

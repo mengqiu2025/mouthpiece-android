@@ -5,17 +5,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.mouthpiece.app.BuildConfig
 import com.mouthpiece.app.model.AppSettings
 import com.mouthpiece.app.model.QuotaState
 import com.mouthpiece.app.ui.components.base.MpLargeTitleHeader
+import com.mouthpiece.app.ui.components.base.mpBottomScrollFade
 import com.mouthpiece.app.ui.components.settings.SettingsAboutGroup
 import com.mouthpiece.app.ui.components.settings.SettingsAiServiceGroup
 import com.mouthpiece.app.ui.components.settings.SettingsAiServiceSheet
@@ -24,12 +26,13 @@ import com.mouthpiece.app.ui.components.settings.SettingsMemberGroup
 import com.mouthpiece.app.ui.components.settings.SettingsNotifyGroup
 import com.mouthpiece.app.ui.components.settings.SettingsPrivacyGroup
 import com.mouthpiece.app.ui.components.settings.SettingsQuotaGroup
+import com.mouthpiece.app.ui.theme.MpSize
 import com.mouthpiece.app.ui.theme.MpSpace
 
 /**
  * 设置页（DESIGN.md v3 §6.5，经典 iOS Settings 版式）。
  *
- * 结构：固定的 34sp 大标题「设置」+ 单列 `verticalScroll` 内容，自上而下 7 个分组
+ * 结构：固定的 34sp 大标题「设置」+ `LazyColumn` 分组列表，自上而下 7 个分组
  * （今日额度 / 会员 / AI 服务 / 通知 / 隐私 / 数据 / 关于），每组 = 13sp 眉题 + 10dp 圆角白卡
  * + 可选 footer；卡片左右 16dp 页边距，行间 1px 分隔线缩进 16dp，设置行 52dp。
  *
@@ -73,46 +76,76 @@ fun SettingsScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         // 大标题固定在内容之上；下面的分组列表整页滚动。
         MpLargeTitleHeader(title = "设置")
-        Column(
+        // v6.4：LazyColumn 只组合屏幕内可见的分组。
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .mpBottomScrollFade(MpSize.listBottomFade),
         ) {
-            SettingsQuotaGroup(
-                quota = quota,
-                onProChange = onProChange,
-            )
-            SettingsMemberGroup(
-                quota = quota,
-                onProChange = onProChange,
-            )
-            SettingsAiServiceGroup(
-                settings = settings,
-                onOpen = { showAiSettings = true },
-            )
-            SettingsNotifyGroup(
-                settings = settings,
-                onNotifyChange = onNotifyChange,
-                onNotifyHourChange = onNotifyHourChange,
-                onPreviewPush = onPreviewPush,
-            )
-            SettingsPrivacyGroup(
-                settings = settings,
-                onIncognitoChange = onIncognitoChange,
-                onWatermarkChange = onWatermarkChange,
-            )
-            SettingsDataGroup(
-                onClearHistory = onClearHistory,
-                onClearEverything = onClearEverything,
-            )
-            SettingsAboutGroup(
-                autoCheckUpdate = autoCheckUpdate,
-                checkingUpdate = checkingUpdate,
-                onAutoCheckUpdateChange = onAutoCheckUpdateChange,
-                onCheckUpdate = onCheckUpdate,
-            )
-            Spacer(modifier = Modifier.height(MpSpace.xxl))
+            item(key = "quota") {
+                SettingsQuotaGroup(
+                    quota = quota,
+                    onProChange = onProChange,
+                    header = "使用",
+                )
+            }
+            item(key = "notify") {
+                SettingsNotifyGroup(
+                    settings = settings,
+                    onNotifyChange = onNotifyChange,
+                    onNotifyHourChange = onNotifyHourChange,
+                    onPreviewPush = onPreviewPush,
+                    header = null,
+                    modifier = Modifier.padding(top = MpSpace.sm),
+                )
+            }
+            item(key = "ai") {
+                SettingsAiServiceGroup(
+                    settings = settings,
+                    onOpen = { showAiSettings = true },
+                    header = "服务",
+                )
+            }
+            item(key = "privacy") {
+                SettingsPrivacyGroup(
+                    settings = settings,
+                    onIncognitoChange = onIncognitoChange,
+                    onWatermarkChange = onWatermarkChange,
+                    header = "隐私",
+                )
+            }
+            item(key = "data") {
+                SettingsDataGroup(
+                    onClearHistory = onClearHistory,
+                    onClearEverything = onClearEverything,
+                    header = null,
+                    modifier = Modifier.padding(top = MpSpace.sm),
+                )
+            }
+            item(key = "about") {
+                SettingsAboutGroup(
+                    autoCheckUpdate = autoCheckUpdate,
+                    checkingUpdate = checkingUpdate,
+                    onAutoCheckUpdateChange = onAutoCheckUpdateChange,
+                    onCheckUpdate = onCheckUpdate,
+                    header = "关于",
+                )
+            }
+            // v8 B2：调试用的本地会员开关不进入普通用户的设置路径，仅 Debug 构建可见。
+            if (BuildConfig.DEBUG) {
+                item(key = "developer") {
+                    SettingsMemberGroup(
+                        quota = quota,
+                        onProChange = onProChange,
+                        header = "开发者",
+                        modifier = Modifier.padding(top = MpSpace.sm),
+                    )
+                }
+            }
+            item(key = "bottom") {
+                Spacer(modifier = Modifier.height(MpSpace.xxl + MpSize.navBarReserved))
+            }
         }
     }
 

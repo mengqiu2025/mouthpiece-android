@@ -10,15 +10,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mouthpiece.app.ui.theme.MpSize
@@ -27,17 +26,18 @@ import com.mouthpiece.app.ui.theme.MpTheme
 import com.mouthpiece.app.ui.theme.MpType
 
 /**
- * 大标题头部（DESIGN.md v3 §6）：44dp 导航行 + 34sp Bold 左对齐大标题 + 可选 15sp 副标题。
+ * 大标题头部（DESIGN.md v3 §6）：44dp 导航行 + 34sp Bold 左对齐大标题。
  *
  * iOS 的页面观感：导航行只放返回/操作，标题属于内容层，左对齐、无阴影。
  * 大标题不随滚动收缩（首版取舍：减少动画与状态同步，保证列表滚动稳定）。
+ * [titleAlign] 默认左对齐（历史 / 对象 / 设置等页面）；生成页传 [TextAlign.Center] 水平居中。
  */
 @Composable
 fun MpLargeTitleHeader(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    titleAlign: TextAlign = TextAlign.Start,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = MpTheme.colors
@@ -46,7 +46,7 @@ fun MpLargeTitleHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(MpSize.navRow)
-                .padding(horizontal = if (onBack != null) 4.dp else MpSpace.screenH),
+                .padding(horizontal = MpSpace.screenH),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
@@ -59,19 +59,14 @@ fun MpLargeTitleHeader(
             text = title,
             color = colors.ink,
             style = MpType.display,
-            modifier = Modifier.padding(horizontal = MpSpace.screenH),
+            textAlign = titleAlign,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = MpSpace.screenH),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                color = colors.ink2,
-                style = MpType.lead,
-                modifier = Modifier.padding(horizontal = MpSpace.screenH, vertical = 4.dp),
-            )
-        }
-        Spacer(modifier = Modifier.height (if (subtitle == null) 12.dp else 10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
@@ -80,7 +75,6 @@ fun MpLargeTitleHeader(
 fun MpBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String? = null,
 ) {
     val colors = MpTheme.colors
     Box(
@@ -96,51 +90,6 @@ fun MpBackButton(
             tint = colors.accentInk,
             modifier = Modifier.size(26.dp),
         )
-    }
-}
-
-/**
- * 行内导航栏（Sheet、结果页等）：44dp、17sp SemiBold 标题；
- * 返回态用 [MpBackButton]，其余动作放 [trailing]。
- */
-@Composable
-fun MpTopBar(
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    onBack: (() -> Unit)? = null,
-    trailing: @Composable RowScope.() -> Unit = {},
-) {
-    val colors = MpTheme.colors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = MpSize.navRow)
-            .padding(horizontal = if (onBack != null) 4.dp else MpSpace.screenH),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onBack != null) {
-            MpBackButton(onClick = onBack, label = null)
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = colors.ink,
-                style = MpType.headline,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    color = colors.ink2,
-                    style = MpType.caption,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        trailing()
     }
 }
 
@@ -171,37 +120,4 @@ fun MpTopBarAction(
             style = MpType.body,
         )
     }
-}
-
-/** 品牌导航行：品牌标 + 名称 + 右侧配额。 */
-@Composable
-fun MpBrandTopBar(
-    modifier: Modifier = Modifier,
-    trailing: @Composable RowScope.() -> Unit = {},
-) {
-    val colors = MpTheme.colors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(MpSize.navRow)
-            .padding(horizontal = MpSpace.screenH),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MpBrandMark()
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text = "嘴替", color = colors.ink, style = MpType.headline)
-        Spacer(modifier = Modifier.weight(1f))
-        trailing()
-    }
-}
-
-/** 兼容旧引用：返回箭头按钮。 */
-@Composable
-fun MpBackIconButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    MpIconButton(
-        icon = Icons.AutoMirrored.Outlined.ArrowBack,
-        contentDescription = "返回",
-        onClick = onClick,
-        modifier = modifier,
-    )
 }

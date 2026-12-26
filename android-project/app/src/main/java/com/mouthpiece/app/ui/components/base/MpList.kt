@@ -9,7 +9,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -177,7 +176,7 @@ fun MpListRow(
         if (chevron) {
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
-                imageVector = Icons.Outlined.KeyboardArrowRight,
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
                 tint = colors.ink3,
                 modifier = Modifier.size(20.dp),
@@ -192,53 +191,15 @@ fun MpListValueRow(
     title: String,
     value: String?,
     modifier: Modifier = Modifier,
-    placeholder: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     MpListRow(
         title = title,
-        value = value ?: placeholder,
+        value = value,
         modifier = modifier,
         chevron = true,
         onClick = onClick,
     )
-}
-
-/** 带说明的分组 footer（iOS Grouped List footer 风格）。 */
-@Composable
-fun MpGroupFooter(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MpTheme.colors
-    Text(
-        text = text,
-        color = colors.ink2,
-        style = MpType.caption,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = MpSpace.screenH + 2.dp, end = MpSpace.screenH + 2.dp, top = 8.dp),
-    )
-}
-
-/** 分组容器：标题 + 白色圆角卡片 + footer。 */
-@Composable
-fun MpGroupSection(
-    modifier: Modifier = Modifier,
-    header: String? = null,
-    headerTrailing: (@Composable () -> Unit)? = null,
-    footer: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (header != null) {
-            MpSectionHeader(text = header, trailing = headerTrailing)
-        }
-        MpGroupCard(content = content)
-        if (footer != null) {
-            MpGroupFooter(text = footer)
-        }
-    }
 }
 
 /** 选中勾（Sheet 多选列表）：出现/消失带 150ms 缩放淡入。 */
@@ -266,6 +227,3 @@ fun MpCheckmark(
         }
     }
 }
-
-/** 兼容旧引用：卡片圆角。 */
-internal val MpCardShape = MpRadius.card

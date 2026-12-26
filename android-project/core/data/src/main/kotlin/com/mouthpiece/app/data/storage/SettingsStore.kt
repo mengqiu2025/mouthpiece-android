@@ -85,7 +85,7 @@ class SettingsStore(context: Context) {
         rollOverIfNewDay()
         val state = loadQuota()
         _quota.value = state
-        return if (state.exhausted) "今天的免费次数用完了，明天再来，或升级会员解锁无限次。" else null
+        return if (state.exhausted) "今日免费次数已用完" else null
     }
 
     /** 扣一次额度，同时刷新「最近活跃日期」。 */

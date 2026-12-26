@@ -65,7 +65,7 @@ class HomeUiStateTest {
                 listOf(Reply("high_eq", "高情商", "🌤", "在的", ReplySource.LOCAL)),
             ),
             showResult = true,
-            message = "已复制，直接粘贴就能用",
+            message = "已复制",
             sharing = true,
             favoriteKeys = setOf(ReplyKey("在吗", "在的")),
         )
@@ -124,5 +124,37 @@ class HomeUiStateTest {
             MainUiState(incoming = "帮我改下", intent = Intent.REQUEST, recommendedStyles = styles),
         )
         assertEquals(styles, home.recommendedStyles)
+    }
+
+    // -----------------------------------------------------------------------
+    // v6 新增：主按钮的「生成中」形态只跟随 genState 是否为 Loading
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `generating 只在加载态为真`() {
+        val idle = MainUiState(incoming = "在吗", selectedStyleIds = listOf("high_eq"))
+        assertFalse(HomeUiState.from(idle).generating)
+        assertTrue(
+            HomeUiState.from(idle.copy(genState = GenState.Loading(done = 1, total = 3))).generating,
+        )
+        assertFalse(
+            HomeUiState.from(
+                idle.copy(
+                    genState = GenState.Done(
+                        listOf(Reply("high_eq", "高情商", "🌤", "在的", ReplySource.LOCAL)),
+                    ),
+                ),
+            ).generating,
+        )
+    }
+
+    @Test
+    fun `加载态变化会让首页状态变化但不影响可生成判断`() {
+        // 主按钮需要跟着「生成中」变形，所以加载态必须让首页状态变化；
+        // 但 canGenerate 仍只由输入/配额决定，按钮可用性逻辑不变。
+        val idle = MainUiState(incoming = "在吗", selectedStyleIds = listOf("high_eq"))
+        val loading = idle.copy(genState = GenState.Loading(done = 0, total = 3))
+        assertNotEquals(HomeUiState.from(idle), HomeUiState.from(loading))
+        assertTrue(HomeUiState.from(loading).canGenerate)
     }
 }

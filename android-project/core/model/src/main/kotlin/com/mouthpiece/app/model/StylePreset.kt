@@ -14,7 +14,6 @@ data class StylePreset(
     val name: String,
     val emoji: String,
     val scene: Scene,
-    val tagline: String,
     val systemPrompt: String,
     val temperature: Float = 0.8f,
     val hints: List<String> = emptyList(),

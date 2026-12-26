@@ -1,5 +1,6 @@
 package com.mouthpiece.app.domain.prompt
 
+import com.mouthpiece.app.domain.recommend.ReplyStrategies
 import com.mouthpiece.app.model.ReplyRequest
 
 /**
@@ -30,6 +31,16 @@ object PromptBuilder {
 
         append("\n\n【表达强度】")
         append(strengthRules[request.strength] ?: strengthRules.getValue(FALLBACK_STRENGTH))
+
+        request.goal?.let { goal ->
+            append("\n\n【沟通目的】")
+            append(ReplyStrategies.goalInstruction(goal))
+        }
+
+        request.styles.firstOrNull()?.let { style ->
+            append("\n\n【沟通策略】")
+            append(ReplyStrategies.instruction(ReplyStrategies.of(style.id)))
+        }
 
         request.persona?.let { persona ->
             append("\n\n【说话对象】")

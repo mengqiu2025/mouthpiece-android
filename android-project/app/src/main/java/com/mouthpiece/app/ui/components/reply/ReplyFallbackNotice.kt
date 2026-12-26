@@ -23,7 +23,7 @@ fun ReplyFallbackNotice(
     Column(modifier = modifier.fillMaxWidth()) {
         MpNotice(
             icon = Icons.Outlined.ErrorOutline,
-            title = "AI 调用失败，这次用的是离线模板",
+            title = "AI 调用失败",
             tone = MpNoticeTone.Warning,
         )
         if (onRetry != null) {

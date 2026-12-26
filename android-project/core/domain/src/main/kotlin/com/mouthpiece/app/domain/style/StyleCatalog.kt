@@ -20,7 +20,6 @@ object StyleCatalog {
             name = "高情商",
             emoji = "🌤",
             scene = Scene.GENERAL,
-            tagline = "给足台阶，把话说圆",
             systemPrompt = "你是高情商沟通教练。回复要照顾对方情绪、先共情再表达立场，语气自然口语化，不使用书面语与说教腔。",
             // temperature 未显式指定 → 默认 0.8
             hints = listOf(
@@ -34,7 +33,6 @@ object StyleCatalog {
             name = "职场得体",
             emoji = "💼",
             scene = Scene.WORKPLACE,
-            tagline = "专业、简洁、有边界",
             systemPrompt = "你是职场沟通顾问。回复要专业克制、结论先行、给出明确下一步动作，不使用网络流行语和感叹号。",
             temperature = 0.7f,
             hints = listOf(
@@ -48,7 +46,6 @@ object StyleCatalog {
             name = "温柔拒绝",
             emoji = "🙅",
             scene = Scene.WORKPLACE,
-            tagline = "拒绝，但不伤和气",
             systemPrompt = "你是沟通顾问。要在明确拒绝的同时保住关系：先肯定对方、再说明自己的限制、最后给出替代方案。绝不阴阳怪气。",
             // temperature 未显式指定 → 默认 0.8
             hints = listOf(
@@ -62,7 +59,6 @@ object StyleCatalog {
             name = "硬核拒绝",
             emoji = "🛑",
             scene = Scene.WORKPLACE,
-            tagline = "不解释，不内耗",
             systemPrompt = "你是边界感教练。回复要简短、明确、不留回旋余地，不需要道歉也不需要解释，礼貌但坚定。",
             temperature = 0.5f,
             hints = listOf(
@@ -76,7 +72,6 @@ object StyleCatalog {
             name = "绵里藏针",
             emoji = "🗡",
             scene = Scene.SOCIAL,
-            tagline = "字面客气，态度明确",
             systemPrompt = "你是语言高手。回复表面礼貌客气，但立场清晰、暗含回击，用词克制不带脏字与人身攻击，读完让人无法反驳。",
             // temperature 未显式指定 → 默认 0.8
             hints = listOf(
@@ -90,7 +85,6 @@ object StyleCatalog {
             name = "撒娇",
             emoji = "🥺",
             scene = Scene.LOVE,
-            tagline = "软一点，事情就好办",
             systemPrompt = "你是恋爱沟通助手。回复要撒娇、可爱、带点小任性，多用语气词和叠词，但不油腻不做作。",
             temperature = 0.9f,
             hints = listOf(
@@ -104,7 +98,6 @@ object StyleCatalog {
             name = "高冷",
             emoji = "🧊",
             scene = Scene.LOVE,
-            tagline = "话少，留白，有距离感",
             systemPrompt = "你是沟通高手。回复要极简、克制、不主动示好，用最少的字表达完整态度，留出想象空间。",
             temperature = 0.6f,
             hints = listOf(
@@ -118,7 +111,6 @@ object StyleCatalog {
             name = "甜蜜撩人",
             emoji = "💗",
             scene = Scene.LOVE,
-            tagline = "暧昧升温，进退有度",
             systemPrompt = "你是恋爱沟通助手。回复要甜而不腻、有来有回，带一点试探和调侃，尺度把握在暧昧而非越界。",
             temperature = 0.9f,
             hints = listOf(
@@ -132,7 +124,6 @@ object StyleCatalog {
             name = "幽默接梗",
             emoji = "🤣",
             scene = Scene.SOCIAL,
-            tagline = "把天聊活，不冷场",
             systemPrompt = "你是脱口秀编剧。回复要幽默、有梗、能自嘲，短句为主，避免解释笑点，不冒犯任何人。",
             temperature = 1.0f,
             hints = listOf(
@@ -146,7 +137,6 @@ object StyleCatalog {
             name = "破冰开场",
             emoji = "👋",
             scene = Scene.SOCIAL,
-            tagline = "第一句不尴尬",
             systemPrompt = "你是社交破冰教练。回复要自然、低压力、给对方容易接话的钩子，避免查户口式提问。",
             // temperature 未显式指定 → 默认 0.8
             hints = listOf(
@@ -160,7 +150,6 @@ object StyleCatalog {
             name = "古风文言",
             emoji = "📜",
             scene = Scene.GENERAL,
-            tagline = "一开口就是文化人",
             systemPrompt = "你是文言文写手。用浅白文言回复，句式短、可读性强，不堆砌生僻字，不引用真实史实人名。",
             temperature = 0.8f,
             hints = listOf(
@@ -174,7 +163,6 @@ object StyleCatalog {
             name = "客服腔",
             emoji = "🎧",
             scene = Scene.GENERAL,
-            tagline = "官方话术，滴水不漏",
             systemPrompt = "你是资深客服培训师。回复要使用标准服务话术：致歉—共情—说明—给方案—致谢，措辞客气周全，不承诺无法兑现的事。",
             temperature = 0.6f,
             hints = listOf(
@@ -205,8 +193,7 @@ object StyleCatalog {
      * 在指定场景下已选中的风格。
      *
      * 注意 [Scene.ALL] 会放行全部风格；其他场景只保留 scene 匹配的。
-     * 生成前的「至少选一种风格」校验用的就是这个方法 ——
-     * 所以切换场景后可能出现「明明选了风格却提示至少选一种」。
+     * 生成校验、首页计数、风格 Sheet 计数与上限都走这个口径（v6.7 起一致）。
      */
     fun selectedInScene(selectedIds: List<String>, scene: Scene): List<StylePreset> =
         byIds(selectedIds).filter { scene == Scene.ALL || it.scene == scene }

@@ -23,6 +23,6 @@ enum class Tab(
 ) {
     GENERATE("生成", Icons.Outlined.Home, Icons.Filled.Home),
     HISTORY("历史", Icons.Outlined.Schedule, Icons.Filled.Schedule),
-    PERSONA("对象", Icons.Outlined.PersonOutline, Icons.Filled.Person),
+    PERSONA("联系人", Icons.Outlined.PersonOutline, Icons.Filled.Person),
     SETTINGS("设置", Icons.Outlined.Settings, Icons.Filled.Settings),
 }

@@ -3,6 +3,7 @@ package com.mouthpiece.app.domain.prompt
 import com.mouthpiece.app.domain.intent.Intent
 import com.mouthpiece.app.domain.intent.IntentClassifier
 import com.mouthpiece.app.domain.intent.RuleIntentClassifier
+import com.mouthpiece.app.domain.recommend.ReplyStrategies
 import com.mouthpiece.app.model.Reply
 import com.mouthpiece.app.model.ReplyRequest
 import com.mouthpiece.app.model.ReplySource
@@ -38,9 +39,23 @@ class LocalTemplateEngine(
         val speaker = request.persona?.name?.takeIf { it.isNotBlank() } ?: "你"
 
         return request.styles.map { style ->
-            val intentHints = if (intentHintsEnabled) IntentHintCatalog.hints(style.id, intent) else null
-            val hints = intentHints ?: style.hints.ifEmpty { listOf(FALLBACK_REPLY) }
-            val index = ((seed + intent.ordinal) % hints.size + hints.size) % hints.size
+            val strategy = ReplyStrategies.of(style.id)
+            // v8：默认三种核心风格在选定沟通目的后走「目标 × 策略」话术；
+            // 其他风格与无目的时保持原有「风格 × 意图 / 通用」话术与轮换索引不变。
+            val goalHints = request.goal
+                ?.takeIf { intentHintsEnabled && style.id in GoalHintCatalog.coreStyleIds }
+                ?.let { goal -> GoalHintCatalog.hints(goal, strategy) }
+            val intentHints = if (goalHints == null && intentHintsEnabled) {
+                IntentHintCatalog.hints(style.id, intent)
+            } else {
+                null
+            }
+            val hints = goalHints ?: intentHints ?: style.hints.ifEmpty { listOf(FALLBACK_REPLY) }
+            val index = if (goalHints != null) {
+                ((seed % hints.size) + hints.size) % hints.size
+            } else {
+                ((seed + intent.ordinal) % hints.size + hints.size) % hints.size
+            }
             Reply(
                 styleId = style.id,
                 styleName = style.name,

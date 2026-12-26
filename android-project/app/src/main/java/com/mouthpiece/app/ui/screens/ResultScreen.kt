@@ -1,7 +1,6 @@
 package com.mouthpiece.app.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +21,8 @@ import com.mouthpiece.app.model.Reply
 import com.mouthpiece.app.model.ReplyKey
 import com.mouthpiece.app.ui.components.base.MpButtonSecondary
 import com.mouthpiece.app.ui.components.base.MpEmptyState
-import com.mouthpiece.app.ui.components.base.MpHairline
 import com.mouthpiece.app.ui.components.base.MpGlassPanel
+import com.mouthpiece.app.ui.components.base.MpGlassKind
 import com.mouthpiece.app.ui.components.base.MpLargeTitleHeader
 import com.mouthpiece.app.ui.components.base.MpTextButton
 import com.mouthpiece.app.ui.components.reply.LoadingThread
@@ -64,7 +63,6 @@ fun ResultScreen(
 ) {
     BackHandler { onBack() }
 
-    val colors = MpTheme.colors
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -81,6 +79,7 @@ fun ResultScreen(
                 aiError = state.aiError,
                 sharing = state.sharing,
                 favoriteKeys = state.favoriteKeys,
+                quotaIsPro = state.quotaIsPro,
                 onCopy = onCopy,
                 onFavorite = onFavorite,
                 onShare = onShare,
@@ -128,6 +127,7 @@ private fun DoneContent(
     aiError: String?,
     sharing: Boolean,
     favoriteKeys: Set<ReplyKey>,
+    quotaIsPro: Boolean,
     onCopy: (Reply) -> Unit,
     onFavorite: (Reply) -> Unit,
     onShare: (Reply) -> Unit,
@@ -158,7 +158,7 @@ private fun DoneContent(
             onRetry = onRegenerate,
             modifier = Modifier.weight(1f),
         )
-        RegenerateBar(onRegenerate = onRegenerate)
+        RegenerateBar(onRegenerate = onRegenerate, quotaIsPro = quotaIsPro)
     }
 }
 
@@ -166,7 +166,7 @@ private fun DoneContent(
  * 底部固定操作条（v4）：悬浮液态玻璃胶囊，居中「换一批」。
  */
 @Composable
-private fun RegenerateBar(onRegenerate: () -> Unit) {
+private fun RegenerateBar(onRegenerate: () -> Unit, quotaIsPro: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,6 +176,7 @@ private fun RegenerateBar(onRegenerate: () -> Unit) {
         MpGlassPanel(
             modifier = Modifier.fillMaxWidth(),
             shape = MpRadius.floating,
+            kind = MpGlassKind.Clear,
             elevated = true,
         ) {
             Box(
@@ -185,7 +186,7 @@ private fun RegenerateBar(onRegenerate: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 MpTextButton(
-                    text = "换一批",
+                    text = if (quotaIsPro) "换一批 · 不限次" else "换一批 · 1 次",
                     icon = Icons.Outlined.Refresh,
                     onClick = onRegenerate,
                 )
@@ -216,5 +217,3 @@ private fun ResultEmptyContent(
         )
     }
 }
-
-

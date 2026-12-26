@@ -100,7 +100,7 @@ class GenerationCoordinator(
     )
 
     private companion object {
-        const val FALLBACK_REPLY_TEXT = "这次没生成出来，点「换一批」再试试。"
+        const val FALLBACK_REPLY_TEXT = "没写出来"
     }
 }
 

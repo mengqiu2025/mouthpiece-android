@@ -19,6 +19,7 @@ fun MouthpieceTheme(
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) DarkMpColors else LightMpColors
+    // v6.1：主题色表是“进程级常量”，重复 provide 同一实例会被 Compose 直接跳过。
     CompositionLocalProvider(LocalMpColors provides colors) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkScheme else LightScheme,

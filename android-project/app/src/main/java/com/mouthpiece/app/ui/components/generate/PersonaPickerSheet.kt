@@ -2,8 +2,6 @@ package com.mouthpiece.app.ui.components.generate
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +19,6 @@ import com.mouthpiece.app.ui.components.base.MpHairline
 import com.mouthpiece.app.ui.components.base.MpListRow
 import com.mouthpiece.app.ui.theme.MpSpace
 import com.mouthpiece.app.ui.theme.MpTheme
-import com.mouthpiece.app.ui.theme.MpType
 
 /**
  * 「说话对象」单选 Sheet（DESIGN.md v3 §6.1）。
@@ -41,13 +38,12 @@ fun PersonaPickerSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MpTheme.colors
     // 父状态变化时重置草稿（提交后 Sheet 会关闭，不会在打开期间被外部改写）
     var draft by remember(selectedPersonaId) { mutableStateOf(selectedPersonaId) }
 
     MpBottomSheet(
         onDismissRequest = onDismissRequest,
-        title = "说话对象",
+        title = "联系人",
         modifier = modifier,
         cancelText = "取消",
         onCancel = onDismissRequest,
